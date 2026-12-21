@@ -32,7 +32,7 @@ static int fake(int argc,wchar_t **args){
         else if(has(argc,args,L"ro.build.version.sdk"))puts("37");else if(has(argc,args,L"ro.build.version.release"))puts("FAKE 17");return 0;
     }
     if(!wcscmp(base,L"scrcpy.exe")){
-        if(has(argc,args,L"--version"))puts("scrcpy 5.0.1 FAKE TEST");
+        if(has(argc,args,L"--version")){wchar_t ver[32];if(GetEnvironmentVariableW(L"AWM_TEST_SCRCPY_VER",ver,32))wprintf(L"%s\n",ver);else puts("scrcpy 5.0.1 FAKE TEST");}
         else if(has(argc,args,L"--help"))puts("--video-source= --camera-id= --camera-fps= --no-downsize-on-error --display-orientation= --window-width= --window-height= --require-audio --list-cameras --list-camera-sizes --list-encoders --list-displays --max-fps= --capture-orientation=");
         else{
             if(has(argc,args,L"--list-encoders"))puts("--video-codec=h264 --video-encoder=fake.encoder (hw)");
@@ -104,8 +104,11 @@ int wmain(int argc,wchar_t **args){
     CHECK(native_manager_send(m,c));
     {ULONGLONG end=GetTickCount64()+3000;bool applied=false;while(GetTickCount64()<end){if(live_hub.view->live_rotate==90&&live_hub.view->live_mirror==1&&live_hub.view->live_framing==FRAME_FILL){applied=true;break;}Sleep(20);}CHECK(applied);}
     native_manager_snapshot(m,v);CHECK(v->active&&!wcscmp(v->mapping_name,live_map));
-    c->action=N_SCALERS;c->settings=v->settings;c->settings.pipeline_scaler=3;CHECK(native_manager_send(m,c));
+    /* Live output scaler updates running hub WITHOUT persisting to disk before explicit Save */
+    unsigned persisted_before=v->persisted_settings.pipeline_scaler;
+    c->action=N_LIVE_SCALER;c->settings.pipeline_scaler=3;CHECK(native_manager_send(m,c));
     {ULONGLONG end=GetTickCount64()+3000;bool applied=false;while(GetTickCount64()<end){if(live_hub.view->live_scaler==3){applied=true;break;}Sleep(20);}CHECK(applied);}
+    native_manager_snapshot(m,v);CHECK(v->persisted_settings.pipeline_scaler==persisted_before);
     native_manager_set_zoom(m,2.5f,0.25f,0.75f);
     CHECK(live_hub.view->live_zoom_milli==2500&&live_hub.view->live_pan_x_milli==250&&live_hub.view->live_pan_y_milli==750);
     native_manager_set_zoom(m,1.0f,0.5f,0.5f);
@@ -115,23 +118,54 @@ int wmain(int argc,wchar_t **args){
     native_capture_default(&c->capture,CAPTURE_SCREEN,0);c->capture.audio=false;c->capture.screen.display_id=0;c->use_capture=true;c->action=N_RESTART;
     CHECK(native_manager_send(m,c));
     {ULONGLONG end=GetTickCount64()+6000;bool switched=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(v->active&&v->phase==N_RUNNING&&v->frames>1&&wcscmp(v->mapping_name,live_map)!=0&&wcsstr(v->command,L"--video-source=display")){switched=true;break;}Sleep(20);}CHECK(switched);}
+    /* Issue #6: Rejected N_RESTART (invalid camera ID) must preserve running session & bump restart_rejected_rev. */
+    uint32_t rej_before=v->restart_rejected_rev;
+    native_capture_default(&c->capture,CAPTURE_CAMERA,0);c->capture.audio=false;awm_copy(c->capture.camera.id,80,"999");c->use_capture=true;c->action=N_RESTART;
+    CHECK(native_manager_send(m,c));
+    {ULONGLONG end=GetTickCount64()+4000;bool rejected=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(v->restart_rejected_rev>rej_before&&v->active&&v->phase==N_RUNNING){rejected=true;break;}Sleep(20);}CHECK(rejected);}
+    awm_copy(c->capture.camera.id,80,"5");
+    /* Live mute toggle updates view & hub atomically. */
+    native_manager_set_mute(m,true);native_manager_snapshot(m,v);CHECK(v->muted);
+    native_manager_set_mute(m,false);native_manager_snapshot(m,v);CHECK(!v->muted);
     c->action=N_STOP;CHECK(native_manager_send(m,c));CHECK(wait_state(m,v,2,5000));
+    /* Issue #10: N_CANCEL_OP resets pending op flags safely; N_CLEAR_LOG resets diagnostics & bumps generation. */
+    uint32_t gen_before=v->log_generation;
+    c->action=N_CANCEL_OP;CHECK(native_manager_send(m,c));
+    c->action=N_CLEAR_LOG;CHECK(native_manager_send(m,c));
+    {ULONGLONG end=GetTickCount64()+3000;bool cleared=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(v->log_generation>gen_before&&v->log_entries==0&&v->diagnostics[0]==0){cleared=true;break;}Sleep(20);}CHECK(cleared);}
     /* Required microphone absence is a refusal, never a silent audio-Off fallback. */
     if(!v->microphone_installed){c->capture.audio=true;c->action=N_START;CHECK(native_manager_send(m,c));Sleep(100);CHECK(wait_state(m,v,2,5000)&&!v->active&&strstr(v->notice,"signed driver"));c->capture.audio=false;}
     /* Candidate executable existence alone is not a successful dependency validation. */
     awm_wcopy(c->settings.adb,AWM_PATH,v->settings.adb);awm_wcopy(c->settings.scrcpy,AWM_PATH,v->settings.adb);c->action=N_SETTINGS;
     CHECK(native_manager_send(m,c));Sleep(100);native_manager_snapshot(m,v);CHECK(wcsstr(v->settings.scrcpy,L"scrcpy.exe")!=NULL);
-    /* N_SETTINGS must preserve concurrent scaler/pacing settings instead of clobbering them. */
-    c->action=N_SCALERS;c->settings=v->settings;c->settings.preview_scaler=1;c->settings.pipeline_scaler=2;c->settings.video_buffer=0;c->settings.ui_theme=2;
-    CHECK(native_manager_send(m,c));Sleep(150);native_manager_snapshot(m,v);CHECK(v->settings.preview_scaler==1&&v->settings.pipeline_scaler==2&&v->settings.video_buffer==0);
-    c->action=N_SETTINGS;memset(&c->settings,0,sizeof(c->settings));awm_wcopy(c->settings.adb,AWM_PATH,v->settings.adb);awm_wcopy(c->settings.scrcpy,AWM_PATH,v->settings.scrcpy);
-    CHECK(native_manager_send(m,c));Sleep(200);CHECK(wait_state(m,v,2,5000));CHECK(v->settings.preview_scaler==1&&v->settings.pipeline_scaler==2&&v->settings.video_buffer==0);
-    /* N_MDNS must surface structured wireless endpoints and N_PAIR with connect_address must chain connect. */
-    c->action=N_MDNS;CHECK(native_manager_send(m,c));
-    {ULONGLONG end=GetTickCount64()+5000;bool saw=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(v->mdns.count==2&&v->mdns.items[0].pairing&&!v->mdns.items[1].pairing&&strstr(v->notice,"192.168.0.132:46875")){saw=true;break;}Sleep(20);}CHECK(saw);}
-    memset(c,0,sizeof(*c));c->action=N_PAIR;awm_wcopy(c->address,320,L"192.168.0.132:37111");awm_wcopy(c->code,16,L"123456");awm_wcopy(c->connect_address,320,L"192.168.0.132:46875");
+    /* N_SETTINGS must preserve concurrent scaler/pacing settings instead of clobbering them; N_SCALERS tracks save_rev & persisted_settings. */
+    c->action=N_SCALERS;c->save_rev=77;c->settings=v->persisted_settings;c->settings.preview_scaler=1;c->settings.pipeline_scaler=2;c->settings.video_buffer=0;c->settings.ui_theme=2;
     CHECK(native_manager_send(m,c));
-    {ULONGLONG end=GetTickCount64()+5000;bool paired=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(strstr(v->notice,"Pairing and wireless connection completed")){paired=true;break;}Sleep(20);}CHECK(paired);}
+    {ULONGLONG end=GetTickCount64()+3000;bool saved=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(v->settings_save_rev==77&&v->settings_save_ok){saved=true;break;}Sleep(20);}CHECK(saved);}
+    CHECK(v->persisted_settings.preview_scaler==1&&v->persisted_settings.pipeline_scaler==2&&v->persisted_settings.video_buffer==0);
+    c->action=N_SETTINGS;c->save_rev=0;memset(&c->settings,0,sizeof(c->settings));awm_wcopy(c->settings.adb,AWM_PATH,v->settings.adb);awm_wcopy(c->settings.scrcpy,AWM_PATH,v->settings.scrcpy);
+    CHECK(native_manager_send(m,c));Sleep(200);CHECK(wait_state(m,v,2,5000));CHECK(v->settings.preview_scaler==1&&v->settings.pipeline_scaler==2&&v->settings.video_buffer==0);
+    /* N_MDNS must surface structured wireless endpoints and correlate MdnsPhone safely without false ambiguity. */
+    c->action=N_MDNS;CHECK(native_manager_send(m,c));
+    {ULONGLONG end=GetTickCount64()+5000;bool saw=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(v->mdns.count==2&&v->mdns.items[0].pairing&&!v->mdns.items[1].pairing&&v->phone_count>=1&&strstr(v->notice,"192.168.0.132:46875")){saw=true;break;}Sleep(20);}CHECK(saw);}
+    /* Issue #15: Newer scrcpy minor/patch versions (e.g. 5.2.0) must pass numeric >= 5.0.1 validation. */
+    SetEnvironmentVariableW(L"AWM_TEST_SCRCPY_VER",L"scrcpy 5.2.0 FAKE TEST");
+    c->action=N_REFRESH;CHECK(native_manager_send(m,c));
+    {ULONGLONG end=GetTickCount64()+5000;bool v52=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(!v->op_discover&&strstr(v->scrcpy_version,"5.2.0")&&v->features.camera){v52=true;break;}Sleep(20);}CHECK(v52);}
+    SetEnvironmentVariableW(L"AWM_TEST_SCRCPY_VER",NULL);
+    /* Pairing-only N_PAIR (empty connect_address) must resolve the connect endpoint via mDNS, connect, and confirm authorization via adb devices -l. */
+    SetEnvironmentVariableW(L"AWM_TEST_WIRELESS",L"1");
+    memset(c,0,sizeof(*c));c->action=N_PAIR;awm_wcopy(c->address,320,L"192.168.0.132:37111");awm_wcopy(c->code,16,L"123456");
+    CHECK(native_manager_send(m,c));
+    {ULONGLONG end=GetTickCount64()+6000;bool paired=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);if(!v->op_pair_connect&&strstr(v->notice,"Pairing and wireless connection completed")){paired=true;break;}Sleep(20);}CHECK(paired);}
+    SetEnvironmentVariableW(L"AWM_TEST_WIRELESS",NULL);
+    c->action=N_REFRESH;CHECK(native_manager_send(m,c));
+    {ULONGLONG end=GetTickCount64()+5000;bool back=false;while(GetTickCount64()<end){native_manager_snapshot(m,v);int idx=find_device(&v->devices,"SELECTED","8");if(!v->busy&&idx>=0&&v->devices.items[idx].state==DEV_AUTHORIZED){back=true;break;}Sleep(20);}CHECK(back);}
+    /* Session-isolated QR cancellation must purge queued N_QR_PAIR commands before execution. */
+    native_manager_cancel_qr(m,42);
+    memset(c,0,sizeof(*c));c->action=N_QR_PAIR;c->qr_session=42;awm_wcopy(c->address,320,L"studio-CANCELLED");awm_wcopy(c->code,64,L"SecretPass");
+    CHECK(native_manager_send(m,c));
+    Sleep(150);native_manager_snapshot(m,v);CHECK(v->qr_result_session!=42&&!v->qr_paired);
     /* Opt-in reconnect must recover when the exact same USB phone replugs with a new ADB transport_id. */
     c->device=v->devices.items[1];c->capture.kind=CAPTURE_CAMERA;c->action=N_PROBE;CHECK(native_manager_send(m,c));CHECK(wait_state(m,v,3,5000));
     native_capture_default(&c->capture,CAPTURE_CAMERA,0);awm_copy(c->capture.camera.id,80,"5");c->capture.audio=false;c->capture.reconnect=true;c->use_capture=true;c->action=N_START;

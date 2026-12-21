@@ -10,8 +10,12 @@ typedef struct NativeSettings {
     SavedCapture captures[AWM_PROFILES];int capture_count;
     unsigned ui_theme; /* 0 = System, 1 = Light, 2 = Dark; v4 prefix is preserved. */
     unsigned video_buffer; /* 0 = minimum latency, 1 = smooth priority; v6. */
-    unsigned reserved_v6[2];
+    unsigned session_flags; /* AWM_FLAG_* bitmask; reuses reserved_v6[0] keeping v6 ABI. */
+    unsigned reserved_v6[1];
 } NativeSettings;
+#define AWM_SFLAG_NO_AUTO_SELECT 1u
+#define AWM_SFLAG_SELECT_NEW_WIRELESS 2u
+#define AWM_SFLAG_TIMING_TRACE 4u
 #define AWM_SETTINGS_V5_BYTES ((offsetof(NativeSettings,video_buffer)+_Alignof(NativeSettings)-1)&~(_Alignof(NativeSettings)-1))
 bool native_settings_path(wchar_t *path);
 bool native_settings_load(NativeSettings *s,const wchar_t *path);

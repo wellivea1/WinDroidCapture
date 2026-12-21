@@ -14,8 +14,16 @@ static void state(PreviewWorker *w,bool live,bool failed){
     bool changed=InterlockedExchange(&w->live,live)!=(LONG)live;changed|=InterlockedExchange(&w->failed,failed)!=(LONG)failed;
     if(changed&&w->notify)PostMessageW(w->notify,PREVIEW_UPDATE,0,0);
 }
+static bool ensure_preview_buf(BYTE **buf,size_t *cap,size_t need){
+    if(need>AWM_FRAME_BYTES)return false;
+    if(*buf&&*cap>=need)return true;
+    size_t target=need<(1920u*1080u*4u)?(1920u*1080u*4u):need;
+    if(target>AWM_FRAME_BYTES)target=AWM_FRAME_BYTES;
+    BYTE *next=malloc(target);if(!next)return false;
+    free(*buf);*buf=next;*cap=target;return true;
+}
 static DWORD WINAPI render(void *data){
-    PreviewWorker *w=data;AwmHub hub={0};NativePreview *gpu=NULL;BYTE *pixels=malloc(AWM_FRAME_BYTES);wchar_t current[200]=L"";
+    PreviewWorker *w=data;AwmHub hub={0};NativePreview *gpu=NULL;size_t pixels_cap=1920u*1080u*4u;BYTE *pixels=malloc(pixels_cap);wchar_t current[200]=L"";
     HANDLE multimedia=awm_multimedia_begin(L"Playback");
     uint64_t frame=0;uint32_t sw=0,sh=0;LONG revision=-1;RECT old={0};
     FILE *trace=awm_timing_open(L"AWM_PREVIEW_TIMING_LOG");AwmTiming copies={0},renders={0},gaps={0};double last_present=0,report_at=awm_clock_ms()+5000;
@@ -33,7 +41,9 @@ static DWORD WINAPI render(void *data){
                    source update rather than aging a frame in the GPU queue. */
                 if(gpu&&!native_preview_wait(gpu,w->quit,100)){DWORD error=GetLastError();if(error!=ERROR_TIMEOUT&&error!=ERROR_CANCELLED){native_preview_destroy(gpu);gpu=NULL;state(w,false,true);}continue;}
                 double copy_at=awm_clock_ms();
-                AwmFrameInfo info;if(awm_hub_copy_frame(&hub,pixels,AWM_FRAME_BYTES,&info)){
+                int pub_idx=(int)InterlockedCompareExchange(&hub.view->published,0,0);
+                if(pub_idx>=0&&pub_idx<2){uint32_t pw=hub.view->slots[pub_idx].width,ph=hub.view->slots[pub_idx].height;if(awm_frame_shape(pw,ph))ensure_preview_buf(&pixels,&pixels_cap,(size_t)pw*ph*4);}
+                AwmFrameInfo info;if(awm_hub_copy_frame(&hub,pixels,pixels_cap,&info)){
                     sw=info.width;sh=info.height;next=info.number;
                     double copy_end=awm_clock_ms();awm_timing_add(&copies,copy_end-copy_at);double begin=awm_clock_ms();
                     native_preview_set_scaler(gpu,scaler);native_preview_set_framing(gpu,framing);native_preview_set_zoom(gpu,zoom,pan_x,pan_y);

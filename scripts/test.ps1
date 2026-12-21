@@ -5,7 +5,7 @@ if(!$SkipBuild){& (Join-Path $PSScriptRoot 'build.ps1')}
 $taskBuild=Join-Path $taskRoot 'build-native'
 $taskResults=Join-Path $taskBuild 'test-results'
 New-Item -ItemType Directory -Path $taskResults -Force | Out-Null
-foreach($taskTarget in @('awm-native-tests','awm-screen-tests','awm-device-profile-tests','awm-native-lifecycle-tests','awm-render-tests','awm-preview-pacing-tests','awm-video-queue-tests')){
+foreach($taskTarget in @('awm-native-tests','awm-screen-tests','awm-device-profile-tests','awm-native-lifecycle-tests','awm-render-tests','awm-preview-pacing-tests','awm-video-queue-tests','awm-ui-layout-tests')){
     & (Join-Path $taskBuild ($taskTarget+'.exe')) | Tee-Object -FilePath (Join-Path $taskResults ($taskTarget+'.txt'))
     if($LASTEXITCODE){throw "$taskTarget failed with exit $LASTEXITCODE. Stop an active phone session before shared-transport tests."}
 }

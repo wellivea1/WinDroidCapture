@@ -9,7 +9,7 @@ You need **Windows 11 (64-bit)**, an Android phone and a USB cable for the first
 
 ## 1. Download the app and connection tools
 
-1. Open the [Windows download page](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.3). Download the **WinDroidCapture…zip** file and extract it to a folder.
+1. Open the [Windows download page](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.4). Download the **WinDroidCapture…zip** file and extract it to a folder.
 2. Open the [official scrcpy 5.0.1 download page](https://github.com/Genymobile/scrcpy/releases/tag/v5.0.1). Download **scrcpy-win64-v5.0.1.zip** and extract it to a separate folder.
 3. Copy the **`.dll` files** from the scrcpy folder into the folder containing **WinDroidCapture.exe**. These files let the app process video. Keep the original scrcpy folder for the next step.
 
@@ -45,10 +45,10 @@ For a source checkout, the optional `.\scripts\setup-scrcpy.ps1` downloader veri
 
 ## 3. Add the Windows camera
 
-In **Settings → Output**:
+In **Settings → Outputs**:
 
-1. Press **Install camera source**. Windows asks for administrator approval once, installs the camera component, and registers the current user's virtual camera automatically.
-2. You can also press **Register camera** separately if you ever need to re-register the virtual camera without reinstalling.
+1. Press **Install camera**. Windows asks for administrator approval once, installs the camera component, and registers the current user's virtual camera automatically.
+2. You can also press **Register** separately if you ever need to re-register the virtual camera without reinstalling.
 
 The camera appears as **Android Webcam Camera (Windows Virtual Camera)**. Later, normal capture does not need administrator privileges. Installing it once does not start phone capture.
 
@@ -76,9 +76,11 @@ If the phone says **Unauthorized**, check for the authorization prompt on the ph
 <details>
 <summary>Pair and connect without USB</summary>
 
-On a phone with modern Android wireless debugging, open **Wireless debugging → Pair device with pairing code**. In the app's **Devices** page, enter that pairing address/port and code. Then connect using the phone's separate connection address/port.
+Keep your phone and PC on the same local network and enable **Developer options → Wireless debugging** on Android:
 
-The two ports can differ; port 5555 is not assumed. Use the offered discovery list or manual entry. Pairing codes are not saved or logged. Legacy USB-to-TCP/IP mode is not enabled automatically.
+- **Pair with QR:** Click the **Device** chooser on **Capture** (or open **Devices**) and choose **Pair with QR**, then scan the QR code from **Wireless debugging → Pair device with QR code**.
+- **Nearby phones:** Discovered phones appear automatically under **Nearby wireless phones**. Click **Connect** for a paired phone, or **Pair & Connect** and enter the 6-digit pairing code shown on your phone.
+- **Manual IP:port:** Expand **Manual IP:port** if automatic discovery is blocked on your network. Pairing and connection ports can differ; port 5555 is not assumed. Pairing codes and QR passwords are never saved or logged.
 
 </details>
 
@@ -108,7 +110,7 @@ Phone microphone support is unavailable in this release. A different microphone 
 
 - **Hide preview** saves screen space while Windows camera output continues.
 - **Stop** ends capture and replaces the outgoing picture with a stopped image.
-- **Test input** opens a separate local video receiver for 90 seconds. Close Discord's Test Video first; simultaneous camera use has failed on the tested desktop.
+- **Test input** opens the built-in local receiver verification dialog so you can test **WinDroid Camera** directly inside the app. Close Discord's Test Video first if another app holds the camera exclusively.
 - Closing and reopening the app keeps your preferences, but never starts capture automatically.
 
 <details>

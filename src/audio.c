@@ -63,6 +63,7 @@ bool audio_meter_tick(AudioMeter *m,float *peak){
     if(!m->capture)return false;float max=0;UINT32 count=0;HRESULT hr;
     while(SUCCEEDED(hr=IAudioCaptureClient_GetNextPacketSize(m->capture,&count))&&count){BYTE *data=NULL;UINT32 frames=0;DWORD flags=0;
         hr=IAudioCaptureClient_GetBuffer(m->capture,&data,&frames,&flags,NULL,NULL);if(FAILED(hr))return false;
+        if(frames>0){m->packets++;m->frames+=frames;}
         bool floating=m->format->wFormatTag==WAVE_FORMAT_IEEE_FLOAT;
         if(m->format->wFormatTag==WAVE_FORMAT_EXTENSIBLE&&m->format->cbSize>=22){WAVEFORMATEXTENSIBLE *f=(WAVEFORMATEXTENSIBLE *)m->format;floating=IsEqualGUID(&f->SubFormat,&float_subtype)!=0;}
         if(!(flags&AUDCLNT_BUFFERFLAGS_SILENT)&&data){size_t samples=(size_t)frames*m->format->nChannels;int bits=m->format->wBitsPerSample;

@@ -19,7 +19,7 @@ static int test_pacer(void){
     }
     SetEvent(cancel);LONGLONG begin=awm_pacer_now();if(awm_pacer_wait(timer,cancel,begin+10000000)!=0||awm_pacer_now()-begin>1000000)return 1;CloseHandle(timer);CloseHandle(cancel);return 0;
 }
-typedef struct MockV3Server {HANDLE pipe,ready,shm_file,shm_map;BYTE *shm_view;uint32_t shm_pid,shm_id;volatile LONG requests_seen,v3_ok;} MockV3Server;
+typedef struct MockV3Server {HANDLE pipe,ready;BYTE *frame;DWORD frame_bytes;volatile LONG requests_seen,v3_ok;} MockV3Server;
 static DWORD WINAPI mock_v3_proc(void *ctx){
     MockV3Server *s=ctx;SetEvent(s->ready);
     if(!ConnectNamedPipe(s->pipe,NULL)&&GetLastError()!=ERROR_PIPE_CONNECTED)return 0;
@@ -30,9 +30,13 @@ static DWORD WINAPI mock_v3_proc(void *ctx){
         if(q.magic==AWM_FRAME_MAGIC&&q.version==AWM_CAMERA_VERSION_V3)InterlockedExchange(&s->v3_ok,1);
         uint32_t bytes=q.width*q.height*3/2;
         AwmCameraReplyV3 r3={0};r3.base.magic=AWM_FRAME_MAGIC;r3.base.version=AWM_CAMERA_VERSION_V3;r3.base.width=q.width;r3.base.height=q.height;r3.base.format=q.format;r3.base.generation=42;
-        if(req==0&&s->shm_view){r3.base.live=1;r3.base.bytes=0;r3.shm_pid=s->shm_pid;r3.shm_id=s->shm_id;r3.shm_bytes=bytes;MemoryBarrier();}
+        if(req==0&&s->frame&&s->frame_bytes==bytes){r3.base.live=1;r3.base.bytes=bytes;r3.shm_bytes=0;}
         else{r3.base.live=0;r3.base.bytes=0;r3.shm_bytes=0;}
         DWORD wrote=0;if(!WriteFile(s->pipe,&r3,sizeof(r3),&wrote,NULL)||wrote!=sizeof(r3))break;
+        if(r3.base.live&&r3.base.bytes){
+            DWORD left=r3.base.bytes;const BYTE *p=s->frame;
+            while(left){DWORD w=0;if(!WriteFile(s->pipe,p,left,&w,NULL)||!w)break;p+=w;left-=w;}
+        }
     }
     DisconnectNamedPipe(s->pipe);return 0;
 }
@@ -78,38 +82,25 @@ int wmain(int argc,wchar_t **argv){
     while(GetTickCount64()<deadline&&!saw_updated){HRESULT hr=IMFMediaSource_GetEvent(source,MF_EVENT_FLAG_NO_WAIT,&event);if(hr==MF_E_NO_EVENTS_AVAILABLE){Sleep(10);continue;}CHECK(hr);CHECK(IMFMediaEvent_GetType(event,&type));if(type==MEUpdatedStream)saw_updated=TRUE;IMFMediaEvent_Release(event);}
     if(!saw_updated)return 11;
     if(pull_sample_bytes(stream,&y0,&u0,&bytes)||bytes!=1920*1080*3/2)return 12;
-    /* Verify v3 cross-session SHM zero-pipe-payload transfer and 0-byte stopped reply. */
+    /* Verify disk-free v3 named-pipe live transfer and 0-byte stopped reply (Issue #2). */
     if(!WaitNamedPipeW(AWM_CAMERA_PIPE,1)){
-        MockV3Server mock={0};wchar_t dir[MAX_PATH],path[MAX_PATH];
-        if(GetEnvironmentVariableW(L"ProgramData",dir,MAX_PATH-80)){
-            swprintf(path,MAX_PATH,L"%s\\AndroidWebcamManager",dir);CreateDirectoryW(path,NULL);
-            uint32_t pid=GetCurrentProcessId();
-            swprintf(path,MAX_PATH,L"%s\\AndroidWebcamManager\\awm-cam-%u-777.shm",dir,pid);
-            mock.shm_file=CreateFileW(path,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,NULL);
-            if(mock.shm_file!=INVALID_HANDLE_VALUE){mock.shm_pid=pid;mock.shm_id=777;}
-            else{swprintf(path,MAX_PATH,L"%s\\AndroidWebcamManager\\awm-cam-slot-3.shm",dir);mock.shm_file=CreateFileW(path,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_ALWAYS,FILE_ATTRIBUTE_TEMPORARY,NULL);mock.shm_pid=0;mock.shm_id=3;}
-            if(mock.shm_file!=INVALID_HANDLE_VALUE){
-                mock.shm_map=CreateFileMappingW(mock.shm_file,NULL,PAGE_READWRITE,0,AWM_FRAME_BYTES,NULL);
-                if(mock.shm_map)mock.shm_view=MapViewOfFile(mock.shm_map,FILE_MAP_ALL_ACCESS,0,0,AWM_FRAME_BYTES);
+        MockV3Server mock={0};mock.frame_bytes=1920u*1080u*3u/2u;mock.frame=malloc(mock.frame_bytes);
+        if(mock.frame){
+            memset(mock.frame,0x91,1920u*1080u);memset(mock.frame+1920u*1080u,0x62,1920u*540u);
+            mock.pipe=CreateNamedPipeW(AWM_CAMERA_PIPE,PIPE_ACCESS_DUPLEX,PIPE_TYPE_BYTE|PIPE_READMODE_BYTE|PIPE_WAIT,1,1024*1024,4096,0,NULL);
+            mock.ready=CreateEventW(NULL,TRUE,FALSE,NULL);
+            if(mock.pipe!=INVALID_HANDLE_VALUE&&mock.ready){
+                HANDLE th=CreateThread(NULL,0,mock_v3_proc,&mock,0,NULL);
+                WaitForSingleObject(mock.ready,2000);
+                BYTE live_y=0,live_u=0,stop_y=0,stop_u=0;DWORD b1=0,b2=0;
+                if(pull_sample_bytes(stream,&live_y,&live_u,&b1)||b1!=1920*1080*3/2||live_y!=0x91||live_u!=0x62){printf("FAIL v3 disk-free live sample y=%02x u=%02x\n",live_y,live_u);return 14;}
+                if(pull_sample_bytes(stream,&stop_y,&stop_u,&b2)||b2!=1920*1080*3/2||stop_y==0x91){printf("FAIL v3 0-byte stopped sample y=%02x\n",stop_y);return 15;}
+                WaitForSingleObject(th,3000);CloseHandle(th);
+                if(!mock.v3_ok||mock.requests_seen<2)return 16;
+                puts("PASS camera v3 disk-free named-pipe live transfer and 0-byte stopped reply");
             }
-            if(mock.shm_view){
-                memset(mock.shm_view,0x91,1920u*1080);memset(mock.shm_view+1920u*1080,0x62,1920u*540);
-                mock.pipe=CreateNamedPipeW(AWM_CAMERA_PIPE,PIPE_ACCESS_DUPLEX,PIPE_TYPE_BYTE|PIPE_READMODE_BYTE|PIPE_WAIT,1,4096,4096,0,NULL);
-                mock.ready=CreateEventW(NULL,TRUE,FALSE,NULL);
-                if(mock.pipe!=INVALID_HANDLE_VALUE&&mock.ready){
-                    HANDLE th=CreateThread(NULL,0,mock_v3_proc,&mock,0,NULL);
-                    WaitForSingleObject(mock.ready,2000);
-                    BYTE live_y=0,live_u=0,stop_y=0,stop_u=0;DWORD b1=0,b2=0;
-                    if(pull_sample_bytes(stream,&live_y,&live_u,&b1)||b1!=1920*1080*3/2||live_y!=0x91||live_u!=0x62){printf("FAIL v3 SHM live sample y=%02x u=%02x\n",live_y,live_u);return 14;}
-                    if(pull_sample_bytes(stream,&stop_y,&stop_u,&b2)||b2!=1920*1080*3/2||stop_y==0x91){printf("FAIL v3 0-byte stopped sample y=%02x\n",stop_y);return 15;}
-                    WaitForSingleObject(th,3000);CloseHandle(th);
-                    if(!mock.v3_ok||mock.requests_seen<2)return 16;
-                    puts("PASS camera v3 SHM zero-pipe-payload transfer and 0-byte stopped reply");
-                }
-                if(mock.ready)CloseHandle(mock.ready);if(mock.pipe&&mock.pipe!=INVALID_HANDLE_VALUE)CloseHandle(mock.pipe);
-                UnmapViewOfFile(mock.shm_view);
-            }
-            if(mock.shm_map)CloseHandle(mock.shm_map);if(mock.shm_file&&mock.shm_file!=INVALID_HANDLE_VALUE)CloseHandle(mock.shm_file);
+            if(mock.ready)CloseHandle(mock.ready);if(mock.pipe&&mock.pipe!=INVALID_HANDLE_VALUE)CloseHandle(mock.pipe);
+            free(mock.frame);
         }
     }
     CHECK(IMFMediaSource_Stop(source));CHECK(IMFMediaSource_Shutdown(source));if(IMFMediaStream_RequestSample(stream,NULL)!=MF_E_SHUTDOWN)return 7;IMFMediaStream_Release(stream);IMFPresentationDescriptor_Release(pd);IMFMediaSource_Release(source);IClassFactory_Release(factory);

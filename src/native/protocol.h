@@ -41,13 +41,16 @@ typedef struct AwmFrameHub {
     volatile long published,live,microphone_live,microphone_driver;
     volatile long stop,muted;
     uint32_t generation,fps;
-    uint32_t source_kind,video_epoch,framing;
+    uint32_t source_kind,video_epoch;
+    volatile long framing;
     uint64_t session_heartbeat_ms,camera_requests,repeated_samples;
-    uint32_t request_width,request_height,request_format;
+    volatile long request_width,request_height,request_format;
     uint64_t video_frames,audio_frames,heartbeat_ms;
     float microphone_peak;
     uint32_t error_code;
     volatile long live_rotate,live_mirror,live_framing,live_scaler,live_zoom_milli,live_pan_x_milli,live_pan_y_milli;
+    volatile long decode_hw,active_camera_clients;
+    uint64_t decode_us_mean,convert_us_mean,decode_us_last,convert_us_last,playout_delay_us;
     char status[512];
     AwmFrameSlot slots[2];
 } AwmFrameHub;

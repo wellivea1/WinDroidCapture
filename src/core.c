@@ -207,3 +207,95 @@ void session_stop(SessionState *s){s->generation++;s->desired=false;s->retries=0
 bool session_complete(SessionState *s,uint32_t g,bool output){if(g!=s->generation||!s->desired)return false;s->phase=output?SESSION_OUTPUT:SESSION_PREVIEW;return true;}
 bool session_failure(SessionState *s,uint32_t g,bool reconnect){if(g!=s->generation||!s->desired)return false;if(reconnect&&s->retries<3){s->phase=SESSION_RETRY;s->retries++;}else{s->phase=SESSION_FAILED;s->desired=false;}return true;}
 void redact_text(char *s,const DeviceList *l){for(int i=0;i<l->count;i++){const char *id=l->items[i].serial;size_t n=strlen(id);if(!n)continue;char *p;while((p=strstr(s,id))!=NULL)memset(p,'*',n);}}
+static void redact_substr_ci(char *s,const char *needle){
+    size_t n=strlen(needle);if(n<2)return;
+    for(char *p=s;*p;p++){
+        size_t i=0;while(i<n&&p[i]){char a=p[i],b=needle[i];if(a>='A'&&a<='Z')a=(char)(a-'A'+'a');if(b>='A'&&b<='Z')b=(char)(b-'A'+'a');if(a!=b)break;i++;}
+        if(i==n){memset(p,'*',n);p+=n-1;}
+    }
+}
+static bool is_hex_ch(char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F');}
+static bool is_host_ch(char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='-'||c=='.';}
+static char *redact_shrink(char *p,char *end,const char *tag){
+    size_t span=(size_t)(end-p),tlen=strlen(tag);
+    if(span>=tlen){memcpy(p,tag,tlen);memmove(p+tlen,end,strlen(end)+1);return p+tlen;}
+    memset(p,'*',span);return end;
+}
+void redact_diagnostics(char *s,const DeviceList *l){
+    if(!s)return;
+    if(l)redact_text(s,l);
+    char env[256];
+    if(GetEnvironmentVariableA("USERNAME",env,sizeof(env))>0)redact_substr_ci(s,env);
+    if(GetEnvironmentVariableA("COMPUTERNAME",env,sizeof(env))>0)redact_substr_ci(s,env);
+    /* Redact QR pairing payloads (`WIFI:T:ADB;...;;`). */
+    for(char *p=s;*p;){
+        if(!strncmp(p,"WIFI:T:ADB;",11)){
+            char *end=strstr(p,";;");end=end?end+2:p+strlen(p);
+            p=redact_shrink(p,end,"<qr-secret>");continue;
+        }
+        /* Redact Windows absolute drive paths (`C:\...` or `D:/...`). */
+        if((((p[0]>='A'&&p[0]<='Z')||(p[0]>='a'&&p[0]<='z'))&&p[1]==':'&&(p[2]=='\\'||p[2]=='/'))&&
+           (p==s||(!is_host_ch(p[-1])&&p[-1]!='_'&&p[-1]!=':'))){
+            char *end=p+3;
+            while(*end&&*end!=' '&&*end!='\t'&&*end!='\r'&&*end!='\n'&&*end!='"'&&*end!='\''&&*end!=','&&*end!=';')end++;
+            if(end>p+3){p=redact_shrink(p,end,"<path>");continue;}
+        }
+        /* Redact Windows user profile directory segments (`Users\<name>` or `Users/<name>`). */
+        if(!_strnicmp(p,"Users\\",6)||!_strnicmp(p,"Users/",6)){
+            char *seg=p+6,*end=seg;
+            while(*end&&*end!='\\'&&*end!='/'&&*end!=' '&&*end!='\t'&&*end!='\r'&&*end!='\n'&&*end!='"'&&*end!='\'')end++;
+            if(end>seg){p=redact_shrink(seg,end,"<user>");continue;}
+        }
+        /* Redact wireless ADB mDNS instance names (`adb-*`, `studio-*`). */
+        if((p==s||!is_host_ch(p[-1]))&&(!strncmp(p,"adb-",4)||!strncmp(p,"studio-",7))){
+            char *end=p;
+            while(*end&&(*end=='_'||is_host_ch(*end)))end++;
+            if(end-p>=6){p=redact_shrink(p,end,"<mdns>");continue;}
+        }
+        /* Redact bracketed IPv6 (`[fe80::1]:5555`). */
+        if(*p=='['){
+            char *q=p+1;int colons=0;bool ok=true;
+            while(*q&&*q!=']'){if(*q==':')colons++;else if(!is_hex_ch(*q)&&*q!='.'&&*q!='%'){ok=false;break;}q++;}
+            if(ok&&*q==']'&&colons>=2){
+                char *end=q+1;
+                if(*end==':'){char *r=end+1;while(*r>='0'&&*r<='9')r++;if(r>end+1)end=r;}
+                p=redact_shrink(p,end,"<ipv6>");continue;
+            }
+        }
+        /* Redact unbracketed IPv6 (must contain `::` or >=3 colons, avoiding HH:MM:SS timestamps). */
+        if((is_hex_ch(*p)||*p==':')&&(p==s||(!is_hex_ch(p[-1])&&p[-1]!=':'&&p[-1]!='.'))){
+            char *q=p;int colons=0;bool dbl=false;
+            while(*q&&(is_hex_ch(*q)||*q==':'||*q=='.'||*q=='%')){if(*q==':'){colons++;if(q[1]==':')dbl=true;}q++;}
+            if((dbl&&colons>=2)||colons>=3){p=redact_shrink(p,q,"<ipv6>");continue;}
+        }
+        /* Redact any valid IPv4 address (with optional :port). */
+        if(*p>='0'&&*p<='9'&&(p==s||(!(*p&&((p[-1]>='0'&&p[-1]<='9')||p[-1]=='.'))))){
+            unsigned a=0,b=0,c=0,d=0;int consumed=0;
+            if(sscanf(p,"%u.%u.%u.%u%n",&a,&b,&c,&d,&consumed)==4&&consumed>=7&&a<=255&&b<=255&&c<=255&&d<=255){
+                char *end=p+consumed;
+                if(*end!='.'&&!(*end>='0'&&*end<='9')){
+                    if(*end==':'){char *r=end+1;while(*r>='0'&&*r<='9')r++;if(r>end+1)end=r;}
+                    p=redact_shrink(p,end,"<ip>");continue;
+                }
+            }
+        }
+        /* Redact host:port endpoints (both dotted `phone.local:41289` and single-label `phone:5555`). */
+        if(((p[0]>='a'&&p[0]<='z')||(p[0]>='A'&&p[0]<='Z'))&&(p==s||(!is_host_ch(p[-1])&&p[-1]!='/'&&p[-1]!=':'&&p[-1]!='_'))){
+            char *q=p;
+            while(*q&&(is_host_ch(*q)||*q=='_'))q++;
+            size_t hlen=(size_t)(q-p);
+            if(hlen>=2&&hlen<=253&&*q==':'&&q[1]>='1'&&q[1]<='9'){
+                char *r=q+1;unsigned long port=0;
+                while(*r>='0'&&*r<='9'){port=port*10+(unsigned)(*r-'0');if(port>65535)break;r++;}
+                bool is_key=(!_strnicmp(p,"usb",hlen)&&hlen==3)||(!_strnicmp(p,"sdk",hlen)&&hlen==3)||
+                            (!_strnicmp(p,"fps",hlen)&&hlen==3)||(!_strnicmp(p,"pid",hlen)&&hlen==3)||
+                            (!_strnicmp(p,"port",hlen)&&hlen==4)||(!_strnicmp(p,"code",hlen)&&hlen==4)||
+                            (!_strnicmp(p,"transport_id",hlen)&&hlen==12)||(!_strnicmp(p,"line",hlen)&&hlen==4);
+                if(!is_key&&port>=1&&port<=65535&&!(*r=='/'&&r[1]=='/')&&!is_host_ch(*r)){
+                    p=redact_shrink(p,r,"<host>");continue;
+                }
+            }
+        }
+        p++;
+    }
+}

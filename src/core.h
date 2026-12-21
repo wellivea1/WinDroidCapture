@@ -72,4 +72,5 @@ void session_stop(SessionState *s);
 bool session_complete(SessionState *s, uint32_t generation, bool output);
 bool session_failure(SessionState *s, uint32_t generation, bool reconnect);
 void redact_text(char *text, const DeviceList *devices);
+void redact_diagnostics(char *text, const DeviceList *devices);
 #endif

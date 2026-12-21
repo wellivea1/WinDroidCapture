@@ -81,46 +81,77 @@ static HRESULT STDMETHODCALLTYPE prefix##_end(Type *i,IMFAsyncResult *r,IMFMedia
 static HRESULT STDMETHODCALLTYPE prefix##_queue(Type *i,MediaEventType t,REFGUID g,HRESULT h,const PROPVARIANT *v){cast *s=(cast *)i;return s->shutdown?MF_E_SHUTDOWN:IMFMediaEventQueue_QueueEventParamVar(s->events,t,g,h,v);}
 EVENT_METHODS(source,IMFMediaSourceEx,Source)
 EVENT_METHODS(stream,IMFMediaStream2,Stream)
-static void stopped_rgb(BYTE *p,UINT32 w,UINT32 h){
-    for(size_t k=0;k<(size_t)w*h;k++){p[k*4]=38;p[k*4+1]=32;p[k*4+2]=28;p[k*4+3]=255;}
-    BITMAPINFO info={0};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=(LONG)w;info.bmiHeader.biHeight=-(LONG)h;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;void *bits=NULL;
-    HDC dc=CreateCompatibleDC(NULL);HBITMAP bitmap=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,NULL,0);if(bitmap&&bits){memcpy(bits,p,(size_t)w*h*4);HGDIOBJ old=SelectObject(dc,bitmap);HFONT font=CreateFontW(-(int)(h/22),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");HGDIOBJ oldfont=SelectObject(dc,font);
-        SetTextColor(dc,RGB(210,218,226));SetBkMode(dc,TRANSPARENT);RECT r={0,(LONG)(h/2-40),(LONG)w,(LONG)h};DrawTextW(dc,L"Android camera stopped\nOpen WinDroid Capture and start streaming",-1,&r,DT_CENTER|DT_TOP);GdiFlush();memcpy(p,bits,(size_t)w*h*4);SelectObject(dc,oldfont);SelectObject(dc,old);DeleteObject(font);}if(bitmap)DeleteObject(bitmap);DeleteDC(dc);
+static const uint8_t *glyph5x7(char c){
+    static const uint8_t G[][7]={
+        {0x0E,0x11,0x11,0x1F,0x11,0x11,0x11}, /* A */
+        {0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E}, /* B */
+        {0x0E,0x11,0x10,0x10,0x10,0x11,0x0E}, /* C */
+        {0x1E,0x11,0x11,0x11,0x11,0x11,0x1E}, /* D */
+        {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F}, /* E */
+        {0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}, /* F */
+        {0x0E,0x11,0x10,0x17,0x11,0x11,0x0F}, /* G */
+        {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}, /* H */
+        {0x0E,0x04,0x04,0x04,0x04,0x04,0x0E}, /* I */
+        {0x07,0x02,0x02,0x02,0x02,0x12,0x0C}, /* J */
+        {0x11,0x12,0x14,0x18,0x14,0x12,0x11}, /* K */
+        {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}, /* L */
+        {0x11,0x1B,0x15,0x15,0x11,0x11,0x11}, /* M */
+        {0x11,0x19,0x15,0x13,0x11,0x11,0x11}, /* N */
+        {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E}, /* O */
+        {0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}, /* P */
+        {0x0E,0x11,0x11,0x11,0x15,0x12,0x0D}, /* Q */
+        {0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}, /* R */
+        {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E}, /* S */
+        {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}, /* T */
+        {0x11,0x11,0x11,0x11,0x11,0x11,0x0E}, /* U */
+        {0x11,0x11,0x11,0x11,0x11,0x0A,0x04}, /* V */
+        {0x11,0x11,0x11,0x15,0x15,0x1B,0x11}, /* W */
+        {0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}, /* X */
+        {0x11,0x11,0x0A,0x04,0x04,0x04,0x04}, /* Y */
+        {0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}, /* Z */
+    };
+    if(c>='a'&&c<='z')c=(char)(c-'a'+'A');
+    if(c>='A'&&c<='Z')return G[c-'A'];
+    return NULL;
 }
-static const BYTE *map_shm(Stream *s,UINT32 pid,UINT32 id){
-    if(s->shm_open&&s->shm_view&&s->shm_pid==pid&&s->shm_id==id)return s->shm_view;
-    close_shm(s);wchar_t dir[MAX_PATH],path[MAX_PATH];
-    DWORD n=GetEnvironmentVariableW(L"ProgramData",dir,MAX_PATH-80);if(!n||n>=MAX_PATH-80)return NULL;
-    if(pid)swprintf(path,MAX_PATH,L"%s\\AndroidWebcamManager\\awm-cam-%u-%u.shm",dir,pid,id);
-    else swprintf(path,MAX_PATH,L"%s\\AndroidWebcamManager\\awm-cam-slot-%u.shm",dir,id);
-    s->shm_file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
-    if(s->shm_file==INVALID_HANDLE_VALUE){s->shm_file=NULL;return NULL;}
-    s->shm_map=CreateFileMappingW(s->shm_file,NULL,PAGE_READONLY,0,AWM_FRAME_BYTES,NULL);
-    if(!s->shm_map){close_shm(s);return NULL;}
-    s->shm_view=MapViewOfFile(s->shm_map,FILE_MAP_READ,0,0,AWM_FRAME_BYTES);
-    if(!s->shm_view){close_shm(s);return NULL;}
-    s->shm_pid=pid;s->shm_id=id;s->shm_open=TRUE;return s->shm_view;
+static void draw_line_bgra(BYTE *p,UINT32 w,UINT32 h,const char *text,int cy,int scale,BYTE b,BYTE g,BYTE r){
+    int len=(int)strlen(text),adv=6*scale,tw=len*adv-scale,x0=((int)w-tw)/2;
+    for(int i=0;i<len;i++){
+        const uint8_t *gl=glyph5x7(text[i]);if(!gl)continue;
+        for(int row=0;row<7;row++)for(int col=0;col<5;col++){
+            if(!(gl[row]&(1u<<(4-col))))continue;
+            int px0=x0+i*adv+col*scale,py0=cy+row*scale;
+            for(int dy=0;dy<scale;dy++)for(int dx=0;dx<scale;dx++){
+                int x=px0+dx,y=py0+dy;if(x<0||y<0||x>=(int)w||y>=(int)h)continue;
+                BYTE *q=p+((size_t)y*w+(size_t)x)*4;q[0]=b;q[1]=g;q[2]=r;q[3]=255;
+            }
+        }
+    }
+}
+static void stopped_rgb(BYTE *p,UINT32 w,UINT32 h){
+    /* Deterministic embedded bitmap slate — zero GDI/ClearType dependency in Session 0 (Issue #14). */
+    for(size_t k=0;k<(size_t)w*h;k++){p[k*4]=30;p[k*4+1]=27;p[k*4+2]=25;p[k*4+3]=255;}
+    int s1=(int)(h/240);if(s1<2)s1=2;int s2=(int)(h/360);if(s2<1)s2=1;
+    int cy=(int)h/2;
+    draw_line_bgra(p,w,h,"ANDROID CAMERA STOPPED",cy-s1*8,s1,237,234,232);
+    draw_line_bgra(p,w,h,"OPEN WINDROID CAPTURE AND START STREAMING",cy+s1*3,s2,176,166,158);
 }
 static const BYTE *read_pixels(Stream *s,UINT32 width,UINT32 height,UINT32 format,DWORD bytes){
-    if(!s->pipe){close_shm(s);s->pipe=CreateFileW(AWM_CAMERA_PIPE,GENERIC_READ|GENERIC_WRITE,0,NULL,OPEN_EXISTING,FILE_FLAG_OVERLAPPED,NULL);if(s->pipe==INVALID_HANDLE_VALUE){s->pipe=NULL;return NULL;}}
+    /* Disk-free named-pipe v3 camera transport (Issue #2): never map or retain disk pixel files. */
+    if(!s->pipe){s->pipe=CreateFileW(AWM_CAMERA_PIPE,GENERIC_READ|GENERIC_WRITE,0,NULL,OPEN_EXISTING,FILE_FLAG_OVERLAPPED,NULL);if(s->pipe==INVALID_HANDLE_VALUE){s->pipe=NULL;return NULL;}}
     AwmCameraRequest q={AWM_FRAME_MAGIC,AWM_CAMERA_VERSION_V3,width,height,format};AwmCameraReplyV3 r3={0};
     bool ok=awm_pipe_io_ev(s->pipe,&q,sizeof(q),true,s->cancel,1000,s->io_event)&&awm_pipe_io_ev(s->pipe,&r3,sizeof(r3),false,s->cancel,1000,s->io_event);
     if(ok)ok=r3.base.magic==AWM_FRAME_MAGIC&&r3.base.version==AWM_CAMERA_VERSION_V3&&r3.base.width==width&&r3.base.height==height&&r3.base.format==format;
-    if(!ok){close_shm(s);CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;return NULL;}
+    if(!ok){CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;return NULL;}
     if(!r3.base.live){
-        if(r3.base.bytes){close_shm(s);CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;}
+        if(r3.base.bytes){CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;}
         return NULL;
-    }
-    if(r3.base.bytes==0&&r3.shm_bytes==bytes){
-        const BYTE *view=map_shm(s,r3.shm_pid,r3.shm_id);
-        if(view){MemoryBarrier();return view;}
-        close_shm(s);CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;return NULL;
     }
     if(r3.base.bytes==bytes){
         if(s->frame_cap<bytes){BYTE *next=malloc(bytes);if(!next){CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;return NULL;}free(s->frame_buf);s->frame_buf=next;s->frame_cap=bytes;}
         if(awm_pipe_io_ev(s->pipe,s->frame_buf,bytes,false,s->cancel,1000,s->io_event))return s->frame_buf;
     }
-    close_shm(s);CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;return NULL;
+    CancelIoEx(s->pipe,NULL);CloseHandle(s->pipe);s->pipe=NULL;return NULL;
 }
 static const BYTE *ensure_stopped(Stream *s,UINT32 width,UINT32 height,UINT32 format,DWORD bytes){
     if(s->stopped_buf&&s->stopped_w==width&&s->stopped_h==height&&s->stopped_format==format)return s->stopped_buf;
@@ -282,9 +313,9 @@ static HRESULT source_create(IMFAttributes *attributes,Source **out){
 static Activate *act(IMFActivate *i){return (Activate *)i;}
 static ULONG STDMETHODCALLTYPE act_add(IMFActivate *i){return (ULONG)InterlockedIncrement(&act(i)->refs);}
 static HRESULT STDMETHODCALLTYPE act_shutdown(IMFActivate *i){Activate *a=act(i);EnterCriticalSection(&a->lock);if(a->source){source_shutdown(&a->source->iface);source_release(&a->source->iface);a->source=NULL;}LeaveCriticalSection(&a->lock);return S_OK;}
-static ULONG STDMETHODCALLTYPE act_release(IMFActivate *i){Activate *a=act(i);LONG n=InterlockedDecrement(&a->refs);if(!n){/* Releasing activation must not shut down the separately referenced source.
- * Frame Server drops this object immediately after ActivateObject. */
-    if(a->source){if(InterlockedCompareExchange(&a->source->refs,0,0)==2)source_shutdown(&a->source->iface);source_release(&a->source->iface);a->source=NULL;}RELEASE(a->attributes);DeleteCriticalSection(&a->lock);free(a);InterlockedDecrement(&objects);}return (ULONG)n;}
+static ULONG STDMETHODCALLTYPE act_release(IMFActivate *i){Activate *a=act(i);LONG n=InterlockedDecrement(&a->refs);if(!n){/* Release only the activation's own reference; never guess refcount equality
+ * to shut down an active source shared across FrameServer clients (Issue #14). */
+    if(a->source){source_release(&a->source->iface);a->source=NULL;}RELEASE(a->attributes);DeleteCriticalSection(&a->lock);free(a);InterlockedDecrement(&objects);}return (ULONG)n;}
 static HRESULT STDMETHODCALLTYPE act_query(IMFActivate *i,REFIID id,void **out){if(!out)return E_POINTER;*out=NULL;if(!IsEqualIID(id,&IID_IUnknown)&&!IsEqualIID(id,&IID_IMFAttributes)&&!IsEqualIID(id,&IID_IMFActivate))return E_NOINTERFACE;*out=i;act_add(i);return S_OK;}
 #define ATTR(name,parameters,arguments) static HRESULT STDMETHODCALLTYPE act_##name parameters {return act(i)->attributes->lpVtbl->name arguments;}
 ATTR(GetItem,(IMFActivate *i,REFGUID k,PROPVARIANT *v),(act(i)->attributes,k,v))

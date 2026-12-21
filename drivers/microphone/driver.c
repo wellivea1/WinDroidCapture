@@ -22,11 +22,12 @@ typedef struct Stream {
     IMiniportWaveRTStreamNotification iface;IMiniportWaveRTInputStream input;
     LONG refs;PPORTWAVERTSTREAM port;PMDL mdl;BYTE *buffer;ULONG bytes,notifications;
     KSSTATE state;KSPIN_LOCK lock;KTIMER timer;KDPC dpc;PKEVENT events[4];
-    ULONG64 position,last_time,packet_number,last_read_packet;LARGE_INTEGER frequency;BOOLEAN running;
+    ULONG64 position,last_time_100ns,sample_remainder,packet_number,last_read_packet,packet_qpc;LARGE_INTEGER frequency;BOOLEAN running;
 } Stream;
 static struct {PDEVICE_OBJECT control;UNICODE_STRING link;PFILE_OBJECT owner;KSPIN_LOCK lock;AwmMicRing ring;LONG streams;PDRIVER_UNLOAD port_unload;} device;
 static BOOLEAN same(REFGUID a,REFGUID b){return RtlCompareMemory(a,b,sizeof(GUID))==sizeof(GUID);}
-static ULONGLONG milliseconds(void){return KeQueryInterruptTime()/10000;}
+static ULONGLONG precise_100ns(ULONG64 *qpc_out){ULONG64 qpc=0;ULONG64 t=KeQueryInterruptTimePrecise(&qpc);if(qpc_out)*qpc_out=qpc;return t;}
+static ULONGLONG milliseconds(void){return precise_100ns(NULL)/10000ULL;}
 static NTSTATUS finish(PIRP irp,NTSTATUS status,ULONG_PTR bytes){irp->IoStatus.Status=status;irp->IoStatus.Information=bytes;IoCompleteRequest(irp,IO_NO_INCREMENT);return status;}
 static NTSTATUS dispatch(PDEVICE_OBJECT object,PIRP irp){
     if(object!=device.control)return PcDispatchIrp(object,irp);
@@ -108,18 +109,45 @@ static NTSTATUS STDMETHODCALLTYPE stream_query(IUnknown *i,REFIID id,PVOID *out)
 static NTSTATUS STDMETHODCALLTYPE stream_format(IUnknown *i,PKSDATAFORMAT f){Stream *s=stream_from(i);return s->state==KSSTATE_STOP&&valid_format(f)?STATUS_SUCCESS:STATUS_INVALID_DEVICE_STATE;}
 static VOID timer_dpc(PKDPC dpc,PVOID context,PVOID a,PVOID b){
     UNREFERENCED_PARAMETER(dpc);UNREFERENCED_PARAMETER(a);UNREFERENCED_PARAMETER(b);Stream *s=context;KIRQL level;KeAcquireSpinLock(&s->lock,&level);
-    if(s->running&&s->buffer&&s->bytes){ULONGLONG now=milliseconds(),delta=now-s->last_time;if(delta>100)delta=100;s->last_time=now;ULONG samples=(ULONG)delta*48;
-        if(samples){ULONG offset=(ULONG)(s->position%s->bytes),remaining=samples;SHORT temp[240];
-            while(remaining){ULONG chunk=remaining>240?240:remaining;KIRQL ring_level;KeAcquireSpinLock(&device.lock,&ring_level);awm_ring_read(&device.ring,temp,chunk,now);KeReleaseSpinLock(&device.lock,ring_level);
-                for(ULONG k=0;k<chunk;k++){*(SHORT *)(s->buffer+offset)=temp[k];offset=(offset+2)%s->bytes;}remaining-=chunk;}s->position+=(ULONG64)samples*2;
-            ULONG packet_size=s->notifications?s->bytes/s->notifications:s->bytes;ULONG64 packet=s->position/packet_size;if(packet>s->packet_number){s->packet_number=packet;for(ULONG k=0;k<4;k++)if(s->events[k])KeSetEvent(s->events[k],IO_NO_INCREMENT,FALSE);}
+    if(s->running&&s->buffer&&s->bytes){
+        /* Issue #16: precise 100ns interrupt-time fractional 48 kHz sample accumulator,
+           single device.lock acquire per DPC tick, and first-sample packet QPC tracking. */
+        ULONG64 qpc_now=0;ULONG64 now_100ns=precise_100ns(&qpc_now),delta_100ns=now_100ns>s->last_time_100ns?now_100ns-s->last_time_100ns:0;
+        if(delta_100ns>1000000ULL){delta_100ns=1000000ULL;s->sample_remainder=0;}
+        s->last_time_100ns=now_100ns;
+        ULONG64 scaled=delta_100ns*48000ULL+s->sample_remainder;
+        ULONG samples=(ULONG)(scaled/10000000ULL);
+        s->sample_remainder=scaled%10000000ULL;
+        if(samples>4800)samples=4800;
+        if(samples){
+            /* Keep stack footprint tiny (480 B) while acquiring device.lock ONCE per DPC. */
+            SHORT temp[240];ULONG64 now_ms=now_100ns/10000ULL;
+            ULONG offset=(ULONG)(s->position%s->bytes),remaining=samples;
+            KIRQL ring_level;KeAcquireSpinLock(&device.lock,&ring_level);
+            while(remaining){
+                ULONG chunk=remaining>240?240:remaining;
+                awm_ring_read(&device.ring,temp,chunk,now_ms);
+                for(ULONG k=0;k<chunk;k++){*(SHORT *)(s->buffer+offset)=temp[k];offset=(offset+2)%s->bytes;}
+                remaining-=chunk;
+            }
+            KeReleaseSpinLock(&device.lock,ring_level);
+            s->position+=(ULONG64)samples*2;
+            ULONG packet_size=s->notifications?s->bytes/s->notifications:s->bytes;
+            ULONG64 packet=s->position/packet_size;
+            if(packet>s->packet_number){
+                ULONG64 packet_frames=packet_size/2;
+                ULONG64 qpc_offset=s->frequency.QuadPart?(packet_frames*(ULONG64)s->frequency.QuadPart)/48000ULL:0;
+                s->packet_qpc=qpc_now>qpc_offset?qpc_now-qpc_offset:qpc_now;
+                s->packet_number=packet;
+                for(ULONG k=0;k<4;k++)if(s->events[k])KeSetEvent(s->events[k],IO_NO_INCREMENT,FALSE);
+            }
         }
     }KeReleaseSpinLock(&s->lock,level);
 }
 static NTSTATUS STDMETHODCALLTYPE stream_state(IUnknown *i,KSSTATE state){
     Stream *s=stream_from(i);if(state<KSSTATE_STOP||state>KSSTATE_RUN)return STATUS_INVALID_PARAMETER;if(state==KSSTATE_RUN&&!s->buffer)return STATUS_INVALID_DEVICE_STATE;
-    if(state!=KSSTATE_RUN)stop_timer(s);KIRQL level;KeAcquireSpinLock(&s->lock,&level);s->state=state;if(state==KSSTATE_STOP){s->position=s->packet_number=s->last_read_packet=0;if(s->buffer)RtlZeroMemory(s->buffer,s->bytes);}
-    if(state==KSSTATE_RUN){s->last_time=milliseconds();s->running=TRUE;LARGE_INTEGER due;due.QuadPart=-50000;KeSetTimerEx(&s->timer,due,5,&s->dpc);}KeReleaseSpinLock(&s->lock,level);return STATUS_SUCCESS;
+    if(state!=KSSTATE_RUN)stop_timer(s);KIRQL level;KeAcquireSpinLock(&s->lock,&level);s->state=state;if(state==KSSTATE_STOP){s->position=s->packet_number=s->last_read_packet=s->sample_remainder=s->packet_qpc=0;if(s->buffer)RtlZeroMemory(s->buffer,s->bytes);}
+    if(state==KSSTATE_RUN){s->last_time_100ns=precise_100ns(&s->packet_qpc);s->sample_remainder=0;s->running=TRUE;LARGE_INTEGER due;due.QuadPart=-50000;KeSetTimerEx(&s->timer,due,5,&s->dpc);}KeReleaseSpinLock(&s->lock,level);return STATUS_SUCCESS;
 }
 static NTSTATUS STDMETHODCALLTYPE stream_position(IUnknown *i,PKSAUDIO_POSITION position){if(!position)return STATUS_INVALID_PARAMETER;Stream *s=stream_from(i);KIRQL level;KeAcquireSpinLock(&s->lock,&level);position->PlayOffset=s->bytes?s->position%s->bytes:0;position->WriteOffset=position->PlayOffset;KeReleaseSpinLock(&s->lock,level);return STATUS_SUCCESS;}
 static NTSTATUS STDMETHODCALLTYPE allocate_buffer(IUnknown *i,ULONG request,PMDL *mdl,PULONG actual,PULONG offset,MEMORY_CACHING_TYPE *cache){
@@ -141,7 +169,7 @@ static ULONG STDMETHODCALLTYPE input_release(IUnknown *i){return stream_release(
 static NTSTATUS STDMETHODCALLTYPE read_packet(IUnknown *i,PULONG packet,PDWORD flags,PULONG64 counter,PBOOL more){
     Stream *s=input_from(i);if(!packet||!flags||!counter||!more)return STATUS_INVALID_PARAMETER;KIRQL l;KeAcquireSpinLock(&s->lock,&l);
     if(s->state!=KSSTATE_RUN||s->packet_number==s->last_read_packet){KeReleaseSpinLock(&s->lock,l);return STATUS_DEVICE_NOT_READY;}
-    *packet=(ULONG)(s->packet_number-1);s->last_read_packet=s->packet_number;*flags=0;*counter=(ULONG64)KeQueryPerformanceCounter(NULL).QuadPart;*more=FALSE;KeReleaseSpinLock(&s->lock,l);return STATUS_SUCCESS;
+    *packet=(ULONG)(s->packet_number-1);s->last_read_packet=s->packet_number;*flags=0;*counter=s->packet_qpc?s->packet_qpc:(ULONG64)KeQueryPerformanceCounter(NULL).QuadPart;*more=FALSE;KeReleaseSpinLock(&s->lock,l);return STATUS_SUCCESS;
 }
 static IMiniportWaveRTStreamNotificationVtbl stream_vtable={stream_query,stream_add,stream_release,stream_format,stream_state,stream_position,allocate_buffer,release_buffer,latency,no_register,no_register,allocate_notify,release_buffer,register_event,unregister_event};
 static IMiniportWaveRTInputStreamVtbl input_vtable={input_query,input_add,input_release,read_packet};

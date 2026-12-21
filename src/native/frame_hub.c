@@ -23,14 +23,25 @@ bool awm_packet_valid(const AwmPacketHeader *p){
     if(p->type==AWM_MSG_OPEN)return p->stream==0?awm_frame_shape(p->width,p->height):(p->sample_rate>=8000&&p->sample_rate<=192000&&p->channels>=1&&p->channels<=8);
     return p->type!=AWM_MSG_PACKET||p->size>0;
 }
+static bool commit_range(void *base,size_t bytes){
+    return VirtualAlloc(base,bytes,MEM_COMMIT,PAGE_READWRITE)!=NULL;
+}
 bool awm_hub_open(AwmHub *h,bool create){return awm_hub_open_named(h,create,AWM_FRAME_MAPPING);}
 bool awm_hub_open_named(AwmHub *h,bool create,const wchar_t *name){
     memset(h,0,sizeof(*h));SECURITY_ATTRIBUTES sa;PSECURITY_DESCRIPTOR sd=NULL;
-    if(create){if(!awm_user_security(&sa,&sd,false))return false;h->mapping=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE,0,(DWORD)sizeof(AwmFrameHub),name);DWORD err=GetLastError();LocalFree(sd);if(h->mapping&&err==ERROR_ALREADY_EXISTS){CloseHandle(h->mapping);h->mapping=NULL;SetLastError(ERROR_BUSY);return false;}}
+    if(create){if(!awm_user_security(&sa,&sd,false))return false;h->mapping=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE|SEC_RESERVE,0,(DWORD)sizeof(AwmFrameHub),name);DWORD err=GetLastError();LocalFree(sd);if(h->mapping&&err==ERROR_ALREADY_EXISTS){CloseHandle(h->mapping);h->mapping=NULL;SetLastError(ERROR_BUSY);return false;}}
     else h->mapping=OpenFileMappingW(FILE_MAP_READ|FILE_MAP_WRITE,FALSE,name);
     if(!h->mapping)return false;h->view=MapViewOfFile(h->mapping,FILE_MAP_READ|FILE_MAP_WRITE,0,0,sizeof(AwmFrameHub));
     if(!h->view){CloseHandle(h->mapping);memset(h,0,sizeof(*h));return false;}
-    if(create){memset(h->view,0,sizeof(*h->view));h->view->version=AWM_HUB_VERSION;h->view->generation=GetCurrentProcessId()^(uint32_t)GetTickCount64();h->view->video_epoch=1;}
+    if(create){
+        /* Commit only the hub header and both slot metadata headers upfront;
+           slot pixel ranges commit on demand for the active resolution (Issue #13). */
+        if(!commit_range(h->view,offsetof(AwmFrameHub,slots[0].pixels))||
+           !commit_range(&h->view->slots[1],offsetof(AwmFrameSlot,pixels))){awm_hub_close(h);return false;}
+        memset(h->view,0,offsetof(AwmFrameHub,slots[0].pixels));
+        memset(&h->view->slots[1],0,offsetof(AwmFrameSlot,pixels));
+        h->view->version=AWM_HUB_VERSION;h->view->generation=GetCurrentProcessId()^(uint32_t)GetTickCount64();h->view->video_epoch=1;
+    }
     else if(h->view->magic!=AWM_FRAME_MAGIC||h->view->version!=AWM_HUB_VERSION){awm_hub_close(h);return false;}
     wchar_t event_name[256],stop_name[256];if(wcslen(name)>240){awm_hub_close(h);SetLastError(ERROR_INVALID_NAME);return false;}swprintf(event_name,256,L"%s.Ready",name);swprintf(stop_name,256,L"%s.Stop",name);
     if(create){if(!awm_user_security(&sa,&sd,false)){awm_hub_close(h);return false;}h->ready=CreateEventW(&sa,FALSE,FALSE,event_name);h->stop_event=CreateEventW(&sa,TRUE,FALSE,stop_name);LocalFree(sd);if(!h->ready||!h->stop_event){awm_hub_close(h);return false;}}
@@ -53,11 +64,17 @@ void awm_hub_close(AwmHub *h){if(h->stop_event)CloseHandle(h->stop_event);if(h->
 bool awm_hub_publish(AwmHub *h,const uint8_t *p,uint32_t w,uint32_t height,int64_t pts){
     if(!h->view||!awm_frame_shape(w,height)||h->view->stop)return false;
     int slot=1-(int)InterlockedCompareExchange(&h->view->published,0,0);AwmFrameSlot *s=&h->view->slots[slot];
+    size_t bytes=(size_t)w*height*4;
+    if(!commit_range(s->pixels,bytes))return false;
     uint64_t tick=GetTickCount64(),next_frame=h->view->video_frames+1;
-    InterlockedIncrement(&s->sequence);memcpy(s->pixels,p,(size_t)w*height*4);s->width=w;s->height=height;s->pts_us=pts;s->generation=h->view->generation;s->epoch=h->view->video_epoch;s->frame_number=next_frame;s->heartbeat_ms=tick;MemoryBarrier();InterlockedIncrement(&s->sequence);
+    InterlockedIncrement(&s->sequence);memcpy(s->pixels,p,bytes);s->width=w;s->height=height;s->pts_us=pts;s->generation=h->view->generation;s->epoch=h->view->video_epoch;s->frame_number=next_frame;s->heartbeat_ms=tick;MemoryBarrier();InterlockedIncrement(&s->sequence);
     *(volatile uint64_t *)&h->view->heartbeat_ms=tick;*(volatile uint64_t *)&h->view->session_heartbeat_ms=tick;
+    /* Publish the new slot index BEFORE incrementing video_frames so consumers
+       that detect new frames via video_frames never read the stale slot (Issue #1). */
+    InterlockedExchange(&h->view->published,slot);
     InterlockedIncrement64((volatile LONG64 *)&h->view->video_frames);
-    InterlockedExchange(&h->view->published,slot);InterlockedExchange(&h->view->live,1);if(h->ready)SetEvent(h->ready);return true;
+    InterlockedExchange(&h->view->live,1);
+    if(h->ready)SetEvent(h->ready);return true;
 }
 bool awm_hub_copy_frame(AwmHub *h,uint8_t *p,size_t cap,AwmFrameInfo *info){
     if(!awm_hub_live(h,GetTickCount64()))return false;
