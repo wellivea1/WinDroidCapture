@@ -21,14 +21,14 @@
 Use your Android phone as a webcam in Discord, OBS Studio, or a video call. Switch to **Screen** to show a mobile app. Both modes use the same Windows camera.
 
 <p align="center">
-  <a href="docs/images/app-capture-dark.png">
+  <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-dark.png">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-capture-dark.png">
-      <img src="docs/images/app-capture-light.png" alt="WinDroid Capture window showing built-in output preview, live source controls, and Windows camera outputs" width="980">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-dark.png">
+      <img src="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-light.png" alt="WinDroid Capture window showing built-in output preview, live source controls, and Windows camera outputs">
     </picture>
   </a>
   <br>
-  <sub>Native Windows interface in dark and light appearance, with capture stopped. Click to view full size.</sub>
+  <sub>View full size in <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-dark.png">dark mode</a> or <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-light.png">light mode</a>.</sub>
 </p>
 
 ## Get started
