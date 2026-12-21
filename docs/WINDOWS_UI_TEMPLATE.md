@@ -1,6 +1,7 @@
 # WinDroid Capture — Final Windows UI Template & Parity Contract
 
-**Status:** Authoritative Win32/C17 implementation and visual verification template  
+**Status:** Authoritative Win32/C17 implementation and visual verification template
+
 **Co-authored with:** GPT-6.3-Astra (`xhigh`) from the `TuxDroidCapture` Parity Package (`01_WINDOWS_PARITY_GUIDE.md`, `02_UX_IMPROVEMENTS_AND_LESSONS_LEARNED.md`, `03_KNOWN_WINDOWS_ISSUES.md`, `specs/UI_TEMPLATE.md`, `specs/style.css`, and the 21-image visual reference gallery).
 
 ---

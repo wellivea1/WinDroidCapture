@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Camera settings](CONTROLS.md) · [Get help](TROUBLESHOOTING.md)
 
-You need **Windows 11 (64-bit)**, an Android phone and a USB cable for the first setup. Keep your phone unlocked while testing.
+You need **Windows 11 (64-bit)**, an Android phone and either a USB data cable or a shared Wi-Fi network. Keep your phone unlocked while testing.
 
 > [!IMPORTANT]
 > **Audio** defaults to **Off** in this early release. Video is supported; phone microphone support requires a signed kernel driver and is still in development.
@@ -23,8 +23,8 @@ In **Settings → Dependencies**, use **Browse…** to choose these files from t
 
 | App field | File to choose |
 | --- | --- |
-| Selected ADB executable | **adb.exe** |
-| Stock scrcpy executable | **scrcpy.exe** |
+| ADB executable | **adb.exe** |
+| Stock scrcpy client | **scrcpy.exe** |
 
 Press **Validate and Apply**. If video startup reports missing DLLs, check the copied files from step 1, or use the alternative launcher below.
 
@@ -45,7 +45,7 @@ For a source checkout, the optional `.\scripts\setup-scrcpy.ps1` downloader veri
 
 ## 3. Add the Windows camera
 
-In **Settings → Outputs**:
+Open **Settings → Outputs**. If you're upgrading from an earlier version, repeat the installation to update the camera component.
 
 1. Press **Install camera**. Windows asks for administrator approval once, installs the camera component, and registers the current user's virtual camera automatically.
 2. You can also press **Register** separately if you ever need to re-register the virtual camera without reinstalling.
@@ -71,7 +71,7 @@ On Android, turn on **Developer options → USB debugging**. Connect the USB cab
 
 If the phone says **Unauthorized**, check for the authorization prompt on the phone. If it says **Offline**, reconnect and refresh. [Connection help](TROUBLESHOOTING.md).
 
-### Wireless connection (optional)
+### Wireless connection
 
 <details>
 <summary>Pair and connect without USB</summary>
@@ -88,11 +88,13 @@ Keep your phone and PC on the same local network and enable **Developer options 
 
 On **Capture**:
 
-1. Choose **Phone camera** or **Phone screen**, then the camera/display you want.
-2. Start with **Standard** for the camera, or **Balanced** for the screen.
-3. Leave **Audio: Off** (the default) and press **Start capture**.
+1. Choose **Camera** or **Screen**, then select a lens or display.
+2. Choose **Auto** in **Profile** to start.
+3. Leave **Audio → Source** set to **Off** and press **Start Capture**.
 
-Keep the phone awake for screen capture. It shows the selected phone display, including any notifications, so use a neutral page when testing. Rotation, mirroring, framing, zoom/pan, and scaling apply live; changing source, camera, or resolution restarts capture automatically. To change the connected device, press **Stop** first.
+Keep the phone awake for screen capture. It shows the selected phone display, including any notifications, so use a neutral page when testing.
+
+Rotation, mirroring, framing, zoom, pan and scaling apply live. Changing a lens or profile restarts capture. Press **Stop Capture** before switching between **Camera** and **Screen** or choosing another device.
 
 Pixel 10 Pro XL owners can choose direct rear wide, ultrawide or telephoto cameras. [Camera choices](PIXEL_CAMERAS.md) · [All controls](CONTROLS.md).
 
@@ -108,8 +110,8 @@ Phone microphone support is unavailable in this release. A different microphone 
 
 ## Useful everyday controls
 
-- **Hide preview** saves screen space while Windows camera output continues.
-- **Stop** ends capture and replaces the outgoing picture with a stopped image.
+- **Hide** saves screen space while Windows camera output continues.
+- **Stop Capture** ends capture and replaces the outgoing picture with a stopped image.
 - **Test input** opens the built-in local receiver verification dialog so you can test **WinDroid Camera** directly inside the app. Close Discord's Test Video first if another app holds the camera exclusively.
 - Closing and reopening the app keeps your preferences, but never starts capture automatically.
 

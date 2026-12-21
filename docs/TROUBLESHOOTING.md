@@ -9,7 +9,7 @@
 | Shared ADB version conflict | Read the mismatch explanation and use the explicit repair action only when intended; the app does not kill/restart a shared server automatically |
 | Wireless pairing works but no device appears | Use the separate connection address/port; pairing port is not assumed to equal connection port |
 | Screen capture starts but has no frames | Keep the selected display awake; ADB authorization does not mean the display is on |
-| Camera-in-use or unsupported mode | Close the phone app holding the lens, inspect reported capabilities, then start with Standard; read the actual startup error |
+| Camera-in-use or unsupported mode | Close the phone app holding the lens, inspect reported capabilities, then try the **Auto** profile and check the startup error |
 | Direct Pixel lens absent | Verify exact model recognition and matching `scrcpy-server-awm`/manifest siblings; discovery remains firmware dependent |
 | Preview works but Discord has no camera | Install/register our Windows source and explicitly select its exact device name; a preview is not registration |
 | Separate receiver fails while Discord Test Video is open | Close the other camera consumer first; concurrent use failed with 0xC00D3704 on the tested desktop |
@@ -20,7 +20,7 @@
 ## Uneven motion
 
 1. Check observed source dimensions/FPS and frame health in **Diagnostics**. Source variation can survive every downstream stage.
-2. Keep **Smooth priority** for uneven arrivals, or choose **Minimum latency** when its latency tradeoff matters more. The change applies at next Start.
+2. Choose **Smooth** for uneven arrivals or **Minimum latency** for the quickest response. Click **Save settings** and restart capture.
 3. Compare the integrated preview with the explicit receiver at known dimensions. Discord's self-view and negotiation are independent.
 4. Use the [numeric tracing procedure](PERFORMANCE.md) to distinguish packet arrival, decode/conversion, queue wait, preview submissions and receiver cadence. A timing graph does not include sensor or monitor scanout latency.
 
@@ -28,7 +28,7 @@ D3D11VA hardware decode, GPU YUV/rotate/NV12 conversion, shared-memory camera tr
 
 ## Export useful diagnostics
 
-Use **Diagnostics → Export** for redacted local text. Verify the exported file before sharing it. Keep raw ADB/Camera2 dumps, selected serials, pairing details, DPAPI files, captures and local evidence private. There is no telemetry upload or automatic recording.
+Use **Diagnostics → Save redacted diagnostics...** for redacted local text. Verify the exported file before sharing it. Keep raw ADB/Camera2 dumps, selected serials, pairing details, DPAPI files, captures and local evidence private. There is no telemetry upload or automatic recording.
 
 ## Microphone production readiness
 

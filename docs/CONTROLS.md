@@ -19,7 +19,7 @@ The status strip separates **ADB**, **Capture**, **Camera** and **Mic**. Green m
 
 | Profile | Dimensions | Camera FPS | Codec | Approximate bitrate |
 | --- | --- | ---: | --- | ---: |
-| Standard | 1920×1080 | 30 | H.264 | 16 Mbps |
+| Auto | 1920×1080 | 30 | H.264 | 16 Mbps |
 | Detail | 3840×2160 | 30 | H.265 | 40 Mbps |
 | Motion | 1920×1080 | 60 | H.264 | 24 Mbps |
 
@@ -29,7 +29,7 @@ Camera mode uses the actual camera-frame-rate option. IDs, sizes and encoders co
 
 | Profile | Long-edge bound | FPS cap | Codec | Approximate bitrate |
 | --- | --- | ---: | --- | ---: |
-| Balanced | 1920 pixels | 30 | H.264 | 16 Mbps |
+| Auto | 1920 pixels | 30 | H.264 | 16 Mbps |
 | Native | No size limit | 30 | H.265 | 24 Mbps |
 | Motion | 1920 pixels | 60 | H.264 | 24 Mbps |
 
@@ -41,25 +41,28 @@ Screen capture is content-driven. A healthy static screen may reuse its last fra
 | --- | --- |
 | Output rotation | Clockwise, applied live on GPU to preview and Windows output |
 | Mirror output | Horizontal reflection after rotation, applied live on GPU |
-| Output zoom & pan | `1.00×`–`8.00×` live GPU crop/scale applied to preview and Windows output. Hover-scroll over the preview to zoom at the cursor, left-drag to zoom (from `1.00×`) or pan 1:1 (when zoomed/cropped), double-click or click **Reset 1.0×** to reset |
-| Fit — preserve all content | Keeps aspect ratio and adds black bars as necessary; zooming smoothly expands toward full output without distortion |
-| Crop to fill — edges removed | Keeps aspect ratio and intentionally removes edges; pannable even at `1.00×` when cropped |
+| Output zoom & pan | `1.00×`–`8.00×` live GPU crop/scale applied to preview and Windows output. Hover-scroll over the preview to zoom at the cursor, left-drag to zoom (from `1.00×`) or pan 1:1 (when zoomed/cropped), double-click or click **100%** in the zoom menu to reset |
+| Fit | Keeps aspect ratio and adds black bars as necessary; zooming smoothly expands toward full output without distortion |
+| Fill | Keeps aspect ratio and intentionally removes edges; pannable even at `1.00×` when cropped |
 | Screen Follow phone | Permits source orientation/dimension changes |
 | Screen Lock current orientation | Uses the upstream capture-orientation lock |
 
 Screen orientation capture and final output rotation are separate stages. Discord can mirror its own self-preview. There is no desktop capture, window embedding, phone-control injection or speculative focus/HDR/exposure slider.
 
-## Settings → Output
+## Settings → Video
+
+Click **Save settings** to keep your changes. Controls marked **Next start** take effect the next time you start capture.
 
 | Selectable list | Choices | When applied |
 | --- | --- | --- |
-| Preferred output | Available camera formats | Next session / receiving-client negotiation; not forced onto Discord |
-| Preview scaling | EWA Lanczos sharp, Lanczos 3, Bilinear, Nearest — pixel crisp | Immediately (also selectable live from Capture → Source settings) |
-| Pipeline scaling | EWA Lanczos sharp, Lanczos 3, Bilinear, Nearest — pixel crisp | Live (hot-applied to active virtual camera clients) |
-| Presentation pacing | **Smooth priority** (default), Minimum latency | Next Start; shared by camera and screen |
-| Appearance | System, Light, Dark | Immediately; high-contrast colors respected |
+| Preferred output format | Available camera formats | Next session / receiving-client negotiation; not forced onto Discord |
+| Preview scaler | EWA Lanczos sharp, Lanczos 3, Bilinear, Nearest — pixel crisp | Live in the preview |
+| Output scaler | EWA Lanczos sharp, Lanczos 3, Bilinear, Nearest — pixel crisp | Live in the Windows camera |
+| Presentation pacing | **Smooth** (default), Minimum latency | Next start for camera and screen |
 
-Smooth priority intentionally buffers about one requested interval with a bounded PTS-aware queue: roughly 33 ms at 30 FPS or 17 ms at 60 FPS. Minimum latency publishes as packets decode. Both count late/dropped frames and flush on Stop/reconfiguration. The queue can absorb arrival variability, but cannot generate missing phone frames. [Measured tradeoffs →](PERFORMANCE.md)
+Under **Appearance & Session**, choose **System**, **Light** or **Dark**. The app also respects Windows high contrast.
+
+**Smooth** buffers about one frame (33 ms at 30 FPS or 17 ms at 60 FPS). Minimum latency publishes as packets decode. Both count late/dropped frames and flush on Stop/reconfiguration. The queue can absorb arrival variability, but cannot generate missing phone frames. [Measured tradeoffs →](PERFORMANCE.md)
 
 Exact-size output copies pixels; actual resizing uses the selected GPU filter on full decoded frames. Preview scaling is an independent consumer. Enlarging a low-resolution image does not produce genuine 4K detail.
 

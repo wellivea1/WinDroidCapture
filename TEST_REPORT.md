@@ -2,7 +2,23 @@
 
 [← README](README.md) · [Setup](docs/QUICKSTART.md) · [Frame-time graphs](docs/PERFORMANCE.md) · [Public evidence boundary](docs/PUBLISHING.md)
 
-## Read the result by layer
+## 0.3.0-dev.4 automated verification · December 21, 2026
+
+The Windows x64 build and `scripts/test.ps1` passed. The run used simulated phone sessions and synthetic frames. Physical phone pairing, video delivery to Discord and microphone operation were outside this run. Earlier hardware results below apply to their original builds.
+
+| Check | Result |
+| --- | --- |
+| Core, screen, device profiles and simulated lifecycle | 71, 74, 38 and 191 checks passed respectively |
+| Win32 layout and behavior | 266 of 266 checks passed |
+| GPU rendering | All four scaling filters, rotation, mirroring, zoom and NV12 conversion passed |
+| Synthetic preview | 134 of 134 warm frames submitted at 30 FPS and 270 of 270 at 60 FPS |
+| Synthetic shared video queue | 90 frames published at each rate with zero late or dropped frames. Smooth mode added one frame of intentional delay. |
+| Camera source | COM activation, synthetic frame transfer, stopped image, shutdown and unload passed |
+| Timing plots | All seven Python tests passed |
+
+## Earlier builds
+
+### Read the result by layer
 
 | Layer | Latest retained state | Evidence scope |
 | --- | --- | --- |

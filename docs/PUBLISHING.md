@@ -12,7 +12,7 @@ The initial GitHub publication was prepared from the current development workspa
 | Managed scrcpy adapter and Android extension | Included with pinned build recipes and upstream notices |
 | Build/run/test/publish scripts | Included; local dependency paths are examples or tool defaults |
 | Phone Lens SVG/ICO/PNG and generated design boards | Included; illustrative boards are distinct from hardware evidence |
-| README application image | Reviewed stopped-state screenshot, no selected phone, serial or private content |
+| README application image | Light and dark views rendered by the UI test with a simulated phone, capture stopped and no private content |
 | Performance plots, derived CSV and summary JSON | Included after review; numeric relative timings, no images/audio, source serial or absolute QPC/session identifiers |
 | Test report | Public summaries and retained limitations; local evidence filenames refer to private development logs |
 

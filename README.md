@@ -16,11 +16,9 @@
 ---
 
 > [!IMPORTANT]
-> This early release supports **video only**. **Audio** defaults to **Off** while the phone microphone kernel driver remains unsigned and in development. See [current limitations](docs/TROUBLESHOOTING.md).
+> This release supports **video only**. Leave **Audio** set to **Off** and use your usual microphone in the calling app.
 
-Point your phone's rear camera at a desk project. Switch to the front camera for a video call. Share your phone screen to walk someone through a mobile app.
-
-**WinDroid Capture** is a native Windows 11 desktop app that turns your Android phone into a standard **Android Webcam Camera (Windows Virtual Camera)** — ready for Discord, OBS Studio, browsers, and conferencing apps with no cloud accounts or external virtual cables.
+Use your Android phone as a webcam in Discord, OBS Studio, or a video call. Switch to **Screen** to show a mobile app. Both modes use the same Windows camera.
 
 <p align="center">
   <a href="docs/images/app-capture-dark.png">
@@ -33,37 +31,30 @@ Point your phone's rear camera at a desk project. Switch to the front camera for
   <sub>Native Windows interface in dark and light appearance, with capture stopped. Click to view full size.</sub>
 </p>
 
-## How it works
+## Get started
 
-| What you want to share | Source in WinDroid Capture | Select in your Windows app |
-|---|---|---|
-| A face, a room, or an overhead shot | **Camera** *(rear, front, or direct lens)* | **Android Webcam Camera (Windows Virtual Camera)** |
-| What's happening on your phone | **Screen** | **Android Webcam Camera (Windows Virtual Camera)** |
+1. [Download WinDroid Capture](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.4) and [set up the separate scrcpy 5.0.1 runtime](docs/QUICKSTART.md).
+2. Open **Settings → Outputs → Install camera**. If you're upgrading, run this again to update the Windows camera component.
+3. Connect your phone over USB or Wi-Fi. On **Capture**, choose **Camera** or **Screen**, leave **Profile** on **Auto**, and click **Start Capture**.
+4. Select **Android Webcam Camera (Windows Virtual Camera)** in your calling or recording app.
 
 > [!TIP]
 > Checking your setup before joining a call? Click **Test input** in the bottom **Outputs** bar to test **WinDroid Camera** locally inside the app without opening another program.
 
-## Connect in seconds
+## Connect your phone
 
 | USB | Wireless |
 |---|---|
-| Plug in your phone and approve USB debugging. | Keep your phone and PC on the same local network. |
-| A single authorized phone is pre-selected automatically. | Nearby phones appear automatically in **Device** and **Devices**. |
-| Capture only begins when you click **Start Capture**. | **Connect** in one click, enter a **6-digit code**, or **Pair with QR**. |
-
-**[Follow the setup guide →](docs/QUICKSTART.md)** — download the matching `scrcpy 5.0.1` runtime, click **Install camera** once in **Settings**, pair over USB or QR, and select the camera in Discord or OBS.
+| Enable **USB debugging**. Connect a data cable and approve the prompt on your phone. | Connect both devices to the same network and enable **Wireless debugging**. Open **Devices** to pair by QR or six-digit code. |
 
 ## Make the shot yours
 
-Adjust your framing and image quality live without dropping your call:
-
-| Control | What you can do live |
+| Control | How to use it |
 |---|---|
-| **Zoom & pan** | Scroll `1.0×`–`8.0×` toward the cursor and drag to reposition; double-click or choose `100%` to reset |
+| **Zoom & pan** | Scroll over the preview to zoom up to 8× and drag to reposition. Double-click or choose **100%** to reset. |
 | **Rotate & mirror** | Turn `0°` / `90°` / `180°` / `270°` and flip horizontally |
-| **Framing** | Switch between **Fit** and **Crop to fill** |
-| **Pacing** | Choose **Smooth** for steady video calls or **Minimum latency** for live screen demos |
-| **Hide preview** | Reclaim window space while your virtual camera keeps streaming |
+| **Framing** | Choose **Fit** to keep the entire picture or **Fill** to crop the edges |
+| **Pacing** | In **Settings → Video**, choose **Smooth** or **Minimum latency**. Click **Save settings** and restart capture. |
 | **Appearance** | Follow your **System** theme or choose **Light** or **Dark** (High Contrast supported) |
 
 <details>
@@ -71,7 +62,7 @@ Adjust your framing and image quality live without dropping your call:
 
 <br>
 
-Switch between four GPU scaling filters on the fly in **Settings → Video**:
+In **Settings → Video**, adjust **Preview scaler** and **Output scaler** independently while streaming. Choose **Save settings** to keep your changes.
 
 - **EWA Lanczos Sharp** *(default)* — crisp camera feeds and fine detail
 - **Lanczos 3** — clean detail under heavier downscaling
@@ -84,12 +75,9 @@ Switch between four GPU scaling filters on the fly in **Settings → Video**:
 
 ## Stay in control
 
-- **Stop Capture** clears the preview and replaces the Windows camera with a neutral stopped slate immediately.
-- **Hide preview** collapses the video canvas so you can keep working while capture continues.
-- **Private & local:** No account, telemetry, or automatic recording. Live video stays in memory (never written to disk), wireless pairing codes and QR passwords are never logged or saved, and Diagnostics exports redact identifiers automatically.
-
-> [!IMPORTANT]
-> Hiding the preview saves screen space while capture continues. Click **Stop Capture** whenever you finish sharing.
+- **Hide** collapses the preview while sharing continues. **Stop Capture** ends sharing and replaces the picture with a stopped screen.
+- **Screen** shares the selected display, including notifications. Turn on Do Not Disturb before presenting.
+- WinDroid Capture runs locally without an account or automatic recording. Diagnostics exports omit device identifiers.
 
 ## Guides & help
 
