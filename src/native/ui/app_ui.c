@@ -587,21 +587,29 @@ static void refresh_internal(AppUI *a) {
     ui_preview_state(a);
 }
 
+static void release_fonts(AppUI *a) {
+    HFONT handles[] = {a->font, a->font_med, a->heading, a->font_small, a->font_title, a->mono, a->icons};
+    for (unsigned i = 0; i < ARRAYSIZE(handles); ++i)
+        if (handles[i]) DeleteObject(handles[i]);
+}
+
+/* Half-point sizes preserve the 9.5 pt body and 8.5 pt hints across DPI changes. */
+static HFONT create_ui_font(int dpi, int half_points, int weight, const wchar_t *face) {
+    return CreateFontW(-MulDiv(half_points, dpi, 144), 0, 0, 0, weight, FALSE, FALSE, FALSE,
+                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
+}
+
 static void fonts(AppUI *a) {
-    if (a->font) DeleteObject(a->font);
-    if (a->font_med) DeleteObject(a->font_med);
-    if (a->heading) DeleteObject(a->heading);
-    if (a->font_small) DeleteObject(a->font_small);
-    if (a->font_title) DeleteObject(a->font_title);
-    if (a->mono) DeleteObject(a->mono);
+    release_fonts(a);
     int dpi = (int)(a->dpi ? a->dpi : 96);
-    /* Crisp grayscale-antialiased Segoe UI hierarchy (avoid GDI double-weight bug on "Segoe UI Semibold") */
-    a->font = CreateFontW(-MulDiv(19, dpi, 144), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    a->font_med = CreateFontW(-MulDiv(19, dpi, 144), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    a->heading = CreateFontW(-MulDiv(19, dpi, 144), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    a->font_small = CreateFontW(-MulDiv(17, dpi, 144), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    a->font_title = CreateFontW(-MulDiv(11, dpi, 72), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    a->mono = CreateFontW(-MulDiv(10, dpi, 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Consolas");
+    a->font = create_ui_font(dpi, 19, FW_NORMAL, L"Segoe UI");
+    a->font_med = create_ui_font(dpi, 19, FW_SEMIBOLD, L"Segoe UI Semibold");
+    a->heading = create_ui_font(dpi, 20, FW_SEMIBOLD, L"Segoe UI Semibold");
+    a->font_small = create_ui_font(dpi, 17, FW_NORMAL, L"Segoe UI");
+    a->font_title = create_ui_font(dpi, 22, FW_SEMIBOLD, L"Segoe UI Semibold");
+    a->mono = create_ui_font(dpi, 20, FW_NORMAL, L"Consolas");
+    a->icons = create_ui_font(dpi, 24, FW_NORMAL, L"Segoe Fluent Icons");
     for (int i = 0; i < 256; i++) {
         if (!a->controls[i]) continue;
         HFONT f = ui_heading_id(i) ? a->heading : (i == UI_LOG ? a->mono : (i == UI_SCREEN_HINT || i == UI_VALIDATION_HINT || i == UI_SET_SAVE_STATUS ? a->font_small : a->font));
@@ -1038,9 +1046,7 @@ void app_ui_destroy_fixture(AppUI *a) {
     device_chooser_close(a); qr_popup_close(a); receiver_dialog_close(a);
     if (a->window) DestroyWindow(a->window);
     awm_app_release_icons(&window_icons);
-    if (a->font) DeleteObject(a->font); if (a->font_med) DeleteObject(a->font_med);
-    if (a->heading) DeleteObject(a->heading); if (a->font_small) DeleteObject(a->font_small);
-    if (a->font_title) DeleteObject(a->font_title); if (a->mono) DeleteObject(a->mono);
+    release_fonts(a);
     if (a->bg_brush) DeleteObject(a->bg_brush); if (a->surface_brush) DeleteObject(a->surface_brush);
     if (a->surface_alt_brush) DeleteObject(a->surface_alt_brush); if (a->nav_brush) DeleteObject(a->nav_brush);
     if (ui == a) ui = NULL;
@@ -1074,9 +1080,7 @@ int app_ui_run(HINSTANCE instance, int show) {
         if (!IsDialogMessageW(h, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
     }
     awm_app_release_icons(&window_icons);
-    if (ui->font) DeleteObject(ui->font); if (ui->font_med) DeleteObject(ui->font_med);
-    if (ui->heading) DeleteObject(ui->heading); if (ui->font_small) DeleteObject(ui->font_small);
-    if (ui->font_title) DeleteObject(ui->font_title); if (ui->mono) DeleteObject(ui->mono);
+    release_fonts(ui);
     if (ui->bg_brush) DeleteObject(ui->bg_brush); if (ui->surface_brush) DeleteObject(ui->surface_brush);
     if (ui->surface_alt_brush) DeleteObject(ui->surface_alt_brush); if (ui->nav_brush) DeleteObject(ui->nav_brush);
     free(ui->view); free(ui); ui = NULL;

@@ -337,6 +337,28 @@ static void render_view(AppUI *a, HWND target, bool client_only, const wchar_t *
     check(saved, "UI-G01", "PNG capture succeeded with non-blank visual content");
 }
 
+static void audit_toolbar_fonts(AppUI *a) {
+    HFONT text[] = {a->font, a->font_med, a->heading, a->font_small, a->font_title, a->mono};
+    for (unsigned i = 0; i < ARRAYSIZE(text); ++i) {
+        LOGFONTW lf;
+        check(GetObjectW(text[i], sizeof(lf), &lf) && lf.lfQuality == CLEARTYPE_QUALITY,
+              "UI-G16", "all text styles request ClearType");
+    }
+    HWND button = a->controls[UI_CAPTURE_REFRESH];
+    HDC dc = GetDC(button);
+    HFONT old = SelectObject(dc, a->icons);
+    WORD glyph = 0;
+    SIZE size = {0};
+    RECT client;
+    GetClientRect(button, &client);
+    check(GetGlyphIndicesW(dc, UI_ICON_REFRESH, 1, &glyph, GGI_MARK_NONEXISTING_GLYPHS) == 1 &&
+          glyph != 0 && glyph != 0xffff, "UI-G16", "refresh glyph available in the selected font");
+    check(GetTextExtentPoint32W(dc, UI_ICON_REFRESH, 1, &size) && size.cx >= ui_px(a, 14) &&
+          size.cx < client.right && size.cy < client.bottom, "UI-G16", "refresh icon scales and fits its button");
+    SelectObject(dc, old);
+    ReleaseDC(button, dc);
+}
+
 int wmain(int argc, wchar_t **argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
@@ -383,6 +405,7 @@ int wmain(int argc, wchar_t **argv) {
     check(prev_w == 756 && prev_h == 493, "UI-G06", "Preview outer frame == 756x493 DIP at 1120x720");
     check(ui_dip(a, a->preview_header_rect.bottom - a->preview_header_rect.top) == 41, "UI-G07", "Preview header is 41 DIP");
     render_view(a, a->window, true, render_dir, L"dark_01_capture_1120x720.png");
+    audit_toolbar_fonts(a);
 
     /* 2. Capture Empty 1120x720 Dark */
     populate_standard_fixture(a, false);
@@ -552,6 +575,15 @@ int wmain(int argc, wchar_t **argv) {
         render_view(a, a->window, true, readme_dir, L"app-capture-light.png");
     }
 
+    /* Recreate fonts as Windows does when moving the window to a 125% display. */
+    ui_switch_page(a, 0);
+    ui_theme_update(a, 2, true);
+    RECT suggested;
+    GetWindowRect(a->window, &suggested);
+    SendMessageW(a->window, WM_DPICHANGED, MAKELONG(120, 120), (LPARAM)&suggested);
+    resize_client(a, 1120, 720);
+    audit_toolbar_fonts(a);
+    render_view(a, a->window, true, render_dir, L"dark_capture_125pct.png");
     app_ui_destroy_fixture(a);
     CoUninitialize();
 

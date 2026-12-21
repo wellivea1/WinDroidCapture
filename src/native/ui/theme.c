@@ -165,27 +165,6 @@ void ui_draw_chevron(const AppUI *a, HDC dc, RECT bounds, int dir, COLORREF colo
     DeleteObject(p); DeleteObject(b);
 }
 
-void ui_draw_refresh_icon(const AppUI *a, HDC dc, RECT bounds, COLORREF color) {
-    /* Crisp 12x12 DIP two-arc circular refresh icon with arrowheads (replaces tiny Unicode glyph) */
-    int cx = (bounds.left + bounds.right) / 2, cy = (bounds.top + bounds.bottom) / 2;
-    int r = ui_px(a, 5); if (r < 4) r = 4;
-    int stroke = ui_px(a, 1); if (stroke < 1) stroke = 1;
-    HPEN p = CreatePen(PS_SOLID, stroke, color), op = SelectObject(dc, p);
-    HBRUSH nb = GetStockObject(NULL_BRUSH), ob = SelectObject(dc, nb);
-    /* Top-right to bottom-left upper arc & bottom-left to top-right lower arc */
-    Arc(dc, cx - r, cy - r, cx + r + 1, cy + r + 1, cx + r, cy - 1, cx - r + 1, cy - 1);
-    Arc(dc, cx - r, cy - r, cx + r + 1, cy + r + 1, cx - r, cy + 1, cx + r - 1, cy + 1);
-    /* Two crisp arrowheads */
-    HBRUSH fb = CreateSolidBrush(color); SelectObject(dc, fb);
-    int aw = ui_px(a, 3); if (aw < 2) aw = 2;
-    POINT top_arr[3] = { {cx + r + 1, cy - 1}, {cx + r - aw, cy - 1 - aw}, {cx + r - aw, cy - 1 + 1} };
-    POINT bot_arr[3] = { {cx - r - 1, cy + 1}, {cx - r + aw, cy + 1 + aw}, {cx - r + aw, cy + 1 - 1} };
-    Polygon(dc, top_arr, 3);
-    Polygon(dc, bot_arr, 3);
-    SelectObject(dc, ob); SelectObject(dc, op);
-    DeleteObject(fb); DeleteObject(p);
-}
-
 COLORREF ui_tone_color(const AppUI *a, UIStatusTone tone) {
     switch (tone) {
     case UI_TONE_READY: return a->pal.success;
@@ -474,12 +453,9 @@ static void paint_button(AppUI *a, HWND h, HDC dc, RECT r, bool pressed, bool fo
         if (pressed && !disabled) bg = a->pal.pressed;
         else if (hot && !disabled) bg = a->pal.hover;
         ui_fill_rect(dc, &r, bg);
-        if (cid == UI_CAPTURE_REFRESH) {
-            ui_draw_refresh_icon(a, dc, r, disabled ? a->pal.muted : a->pal.text);
-        } else {
-            ui_draw_text(dc, a->font, r, text, disabled ? a->pal.muted : a->pal.text,
-                         DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
-        }
+        bool refresh = cid == UI_CAPTURE_REFRESH;
+        ui_draw_text(dc, refresh ? a->icons : a->font, r, refresh ? UI_ICON_REFRESH : text,
+                     disabled ? a->pal.muted : a->pal.text, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
         if (focused) draw_focus_outline(a, dc, r, false);
         return;
     }

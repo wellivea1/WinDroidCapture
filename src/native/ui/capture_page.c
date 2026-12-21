@@ -56,7 +56,7 @@ void capture_page_create(AppUI *a) {
 
     /* Top 36 DIP single-row Capture toolbar: Device Chooser + Refresh + Source [Camera|Screen] */
     ui_button(a, p, L"No device selected", UI_DEVICE_BTN, BTN_CHOOSER);
-    ui_button(a, p, L"↻", UI_CAPTURE_REFRESH, BTN_FLAT);
+    ui_button(a, p, L"Refresh devices", UI_CAPTURE_REFRESH, BTN_FLAT);
     ui_tooltip_set(a, a->controls[UI_CAPTURE_REFRESH], L"Refresh devices");
     ui_button(a, p, L"Camera", UI_SRC_CAMERA, BTN_SEGMENT_LEFT);
     ui_button(a, p, L"Screen", UI_SRC_SCREEN, BTN_SEGMENT_RIGHT);

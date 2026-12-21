@@ -5,6 +5,8 @@
 #include "qrcodegen.h"
 #include <commctrl.h>
 
+#define UI_ICON_REFRESH L"\uE72C"  /* Segoe Fluent Icons */
+
 /* Control IDs (1..255). Static field labels use (id + 128) where paired. */
 enum {
     /* Global shell */
@@ -182,7 +184,7 @@ typedef struct AppUI {
     HWND settings_viewport, settings_content, settings_footer;
     HWND chooser_popup, qr_popup, receiver_dialog;
 
-    HFONT font, font_med, heading, font_small, font_title, mono;
+    HFONT font, font_med, heading, font_small, font_title, mono, icons;
     HBRUSH bg_brush, surface_brush, surface_alt_brush, nav_brush;
     ThemePalette pal;
     UINT dpi;
@@ -332,7 +334,6 @@ void ui_draw_dot(HDC dc, int x, int y, int diameter, COLORREF color);
 void ui_draw_dot_on(HDC dc, int x, int y, int diameter, COLORREF color, COLORREF bg);
 void ui_draw_badge(const AppUI *a, HDC dc, RECT r, const wchar_t *text, COLORREF fg, COLORREF bg, COLORREF border);
 void ui_draw_chevron(const AppUI *a, HDC dc, RECT bounds, int dir, COLORREF color); /* 0=down,1=up,2=right */
-void ui_draw_refresh_icon(const AppUI *a, HDC dc, RECT bounds, COLORREF color);
 COLORREF ui_tone_color(const AppUI *a, UIStatusTone tone);
 bool ui_capture_locked(const AppUI *a);
 bool ui_mute_available(const AppUI *a);

@@ -42,13 +42,16 @@ All 22 palette tokens verified 1:1 against `specs/style.css`:
 | `preview_text` | `0x00DCDCDC` (`#DCDCDC`) | `0x00DCDCDC` (`#DCDCDC`) | `0x00FFFFFF` | `0x00FFFFFF` |
 | `meter_track` | `0x00403A34` (`#343A40`) | `0x00E6E1DC` (`#DCE1E6`) | `0x00000000` | `0x00FFFFFF` |
 
-### Typography Hierarchy (DPI-scaled via `MulDiv(pt, dpi, 72)`)
+### Typography hierarchy
+
+Use ClearType for Windows text. Scale sizes in half-points with `MulDiv(half_points, dpi, 144)` and recreate fonts when the window changes DPI.
+
 - **Body / Controls:** `Segoe UI`, 9.5 pt Regular (`FW_NORMAL`)
-- **Tab / Medium labels / Buttons / Status values:** `Segoe UI`, 9.5 pt Medium (`FW_MEDIUM`)
-- **Section Titles (`Source settings`, `Audio`, `Live Transform`, card headings):** `Segoe UI`, 9.5–10 pt Semibold (`FW_SEMIBOLD`)
-- **Dialog Title (`Test input`):** `Segoe UI`, 11 pt Semibold (`FW_SEMIBOLD`)
-- **Secondary / Hints / Timing badges / Compact buttons:** `Segoe UI`, 8.5–9 pt Regular/Medium
-- **Diagnostics Log & Numeric Table Metrics:** `Consolas`, 9 pt Regular
+- **Tabs and primary buttons** use Segoe UI Semibold at 9.5 pt.
+- **Section headings and dialog titles** use Segoe UI Semibold at 10 pt and 11 pt respectively.
+- **Hints and timing badges** use Segoe UI at 8.5 pt.
+- **Diagnostics log** uses Consolas at 10 pt.
+- **Refresh devices** uses the Windows 11 Segoe Fluent Icons refresh glyph (`U+E72C`) at 16 DIP.
 
 ---
 
@@ -134,3 +137,4 @@ Verified automatically by `awm-ui-layout-tests.exe` + DPI-aware rendered PNG vis
 - `UI-G13`: Buttons inside selected Device rows retain standard surface/text contrast (never white-on-white).
 - `UI-G14`: Device Chooser popup height bounded `<= 480` DIP standard / `<= 380` DIP compact.
 - `UI-G15`: Test input dialog fits inside parent window bounds at both `1120×720` and `800×540` with footer actions visible.
+- `UI-G16` checks ClearType and verifies that the refresh glyph exists and fits the button at 100% and 125% scaling.

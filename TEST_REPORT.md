@@ -2,6 +2,12 @@
 
 [← README](README.md) · [Setup](docs/QUICKSTART.md) · [Frame-time graphs](docs/PERFORMANCE.md) · [Public evidence boundary](docs/PUBLISHING.md)
 
+## 0.3.0-dev.5 automated verification · December 21, 2026
+
+The Windows x64 build and full `scripts/test.ps1` suite passed. The UI suite passed all 283 checks, including ClearType requests for six text styles and refresh icon availability and fit at 100% and 125% scaling. The separate screenshot run passed all 286 checks. We reviewed the light and dark Capture views and the dark view at 125%.
+
+Core, profile, simulated lifecycle, GPU, preview pacing, shared video queue, COM camera and Python timing tests passed. The camera DLL matches dev.4 byte for byte. This UI update did not include a new physical phone or Discord test.
+
 ## 0.3.0-dev.4 automated verification · December 21, 2026
 
 The Windows x64 build and `scripts/test.ps1` passed. The run used simulated phone sessions and synthetic frames. Physical phone pairing, video delivery to Discord and microphone operation were outside this run. Earlier hardware results below apply to their original builds.

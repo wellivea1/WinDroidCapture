@@ -9,7 +9,7 @@ You need **Windows 11 (64-bit)**, an Android phone and either a USB data cable o
 
 ## 1. Download the app and connection tools
 
-1. Open the [Windows download page](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.4). Download the **WinDroidCapture…zip** file and extract it to a folder.
+1. Open the [Windows download page](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.5). Download the **WinDroidCapture…zip** file and extract it to a folder.
 2. Open the [official scrcpy 5.0.1 download page](https://github.com/Genymobile/scrcpy/releases/tag/v5.0.1). Download **scrcpy-win64-v5.0.1.zip** and extract it to a separate folder.
 3. Copy the **`.dll` files** from the scrcpy folder into the folder containing **WinDroidCapture.exe**. These files let the app process video. Keep the original scrcpy folder for the next step.
 
@@ -45,7 +45,7 @@ For a source checkout, the optional `.\scripts\setup-scrcpy.ps1` downloader veri
 
 ## 3. Add the Windows camera
 
-Open **Settings → Outputs**. If you're upgrading from an earlier version, repeat the installation to update the camera component.
+Open **Settings → Outputs**. If you installed the camera with dev.4, skip this step. If you're upgrading from an older build, repeat the installation to update the camera component.
 
 1. Press **Install camera**. Windows asks for administrator approval once, installs the camera component, and registers the current user's virtual camera automatically.
 2. You can also press **Register** separately if you ever need to re-register the virtual camera without reinstalling.
