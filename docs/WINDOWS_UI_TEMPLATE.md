@@ -138,3 +138,4 @@ Verified automatically by `awm-ui-layout-tests.exe` + DPI-aware rendered PNG vis
 - `UI-G14`: Device Chooser popup height bounded `<= 480` DIP standard / `<= 380` DIP compact.
 - `UI-G15`: Test input dialog fits inside parent window bounds at both `1120×720` and `800×540` with footer actions visible.
 - `UI-G16` checks ClearType and verifies that the refresh glyph exists and fits the button at 100% and 125% scaling.
+- `UI-G17` checks that Settings and Diagnostics leave stationary scrollbars alone. Scrolling updates the custom thumb without drawing a second native thumb. The log scrollbar tracks caret movement, new entries with Follow enabled, and Clear log.

@@ -107,8 +107,7 @@ void settings_page_scroll(AppUI *a) {
     if (max_s < 0) max_s = 0;
     if (a->settings_scroll < 0) a->settings_scroll = 0;
     if (a->settings_scroll > max_s) a->settings_scroll = max_s;
-    SCROLLINFO si = {sizeof(si), SIF_RANGE | SIF_PAGE | SIF_POS, 0, a->settings_content_height > 0 ? a->settings_content_height - 1 : 0, (UINT)(vh > 0 ? vh : 1), a->settings_scroll, 0};
-    SetScrollInfo(a->controls[UI_SET_SCROLL], SB_CTL, &si, TRUE);
+    ui_scrollbar_update(a->controls[UI_SET_SCROLL], a->settings_content_height, vh, a->settings_scroll);
     ui_move(a, a->settings_content, 0, -a->settings_scroll, ui_dip(a, vr.right), a->settings_content_height > vh ? a->settings_content_height : vh);
     InvalidateRect(a->settings_content, NULL, FALSE);
 }

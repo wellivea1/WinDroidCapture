@@ -697,8 +697,8 @@ static LRESULT CALLBACK pane_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (next < 0) next = 0; if (next > mx) next = mx;
             if (next != cur) {
                 SendMessageW(log, EM_LINESCROLL, 0, next - cur);
-                SCROLLINFO si = {0}; si.cbSize = sizeof(si); si.fMask = SIF_POS; si.nPos = next;
-                SetScrollInfo(a->controls[UI_DIAG_VSCROLL], SB_CTL, &si, TRUE);
+                int first = (int)SendMessageW(log, EM_GETFIRSTVISIBLELINE, 0, 0);
+                ui_scrollbar_update(a->controls[UI_DIAG_VSCROLL], info.nMax + 1, (int)info.nPage, first);
             }
         }
         return 0;

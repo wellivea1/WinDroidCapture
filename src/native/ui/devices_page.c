@@ -184,8 +184,7 @@ void devices_page_scroll(AppUI *a) {
     if (max_s < 0) max_s = 0;
     if (a->devices_scroll < 0) a->devices_scroll = 0;
     if (a->devices_scroll > max_s) a->devices_scroll = max_s;
-    SCROLLINFO si = {sizeof(si), SIF_RANGE | SIF_PAGE | SIF_POS, 0, a->devices_content_height > 0 ? a->devices_content_height - 1 : 0, (UINT)(vh > 0 ? vh : 1), a->devices_scroll, 0};
-    SetScrollInfo(a->controls[UI_DEV_SCROLL], SB_CTL, &si, TRUE);
+    ui_scrollbar_update(a->controls[UI_DEV_SCROLL], a->devices_content_height, vh, a->devices_scroll);
     ui_move(a, a->devices_content, 0, -a->devices_scroll, ui_dip(a, vr.right), a->devices_content_height > vh ? a->devices_content_height : vh);
     InvalidateRect(a->devices_content, NULL, FALSE);
 }

@@ -9,7 +9,7 @@
 ![Windows 11 x64](https://img.shields.io/badge/Windows_11-x64-0078D4?style=flat-square)
 ![Early release](https://img.shields.io/badge/status-early_release-DAA520?style=flat-square)
 
-**[Download for Windows](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.5)** · **[All releases](https://github.com/wellivea1/WinDroidCapture/releases)** · **[Get started](docs/QUICKSTART.md)** · [Controls](docs/CONTROLS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+**[Download for Windows](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.6)** · **[All releases](https://github.com/wellivea1/WinDroidCapture/releases)** · **[Get started](docs/QUICKSTART.md)** · [Controls](docs/CONTROLS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 </div>
 
@@ -21,20 +21,20 @@
 Use your Android phone as a webcam in Discord, OBS Studio, or a video call. Switch to **Screen** to show a mobile app. Both modes use the same Windows camera.
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-dark.png">
+  <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.6/docs/images/app-capture-dark.png">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-dark.png">
-      <img src="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-light.png" alt="WinDroid Capture window showing built-in output preview, live source controls, and Windows camera outputs">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.6/docs/images/app-capture-dark.png">
+      <img src="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.6/docs/images/app-capture-light.png" alt="WinDroid Capture window showing built-in output preview, live source controls, and Windows camera outputs">
     </picture>
   </a>
   <br>
-  <sub>View full size in <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-dark.png">dark mode</a> or <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.5/docs/images/app-capture-light.png">light mode</a>.</sub>
+  <sub>View full size in <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.6/docs/images/app-capture-dark.png">dark mode</a> or <a href="https://raw.githubusercontent.com/wellivea1/WinDroidCapture/v0.3.0-dev.6/docs/images/app-capture-light.png">light mode</a>.</sub>
 </p>
 
 ## Get started
 
-1. [Download WinDroid Capture](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.5) and [set up the separate scrcpy 5.0.1 runtime](docs/QUICKSTART.md).
-2. Open **Settings → Outputs → Install camera**. If you already installed the camera with dev.4, you can skip this step.
+1. [Download WinDroid Capture](https://github.com/wellivea1/WinDroidCapture/releases/tag/v0.3.0-dev.6) and [set up the separate scrcpy 5.0.1 runtime](docs/QUICKSTART.md).
+2. Open **Settings → Outputs → Install camera**. If you already installed the camera with dev.4 or dev.5, you can skip this step.
 3. Connect your phone over USB or Wi-Fi. On **Capture**, choose **Camera** or **Screen**, leave **Profile** on **Auto**, and click **Start Capture**.
 4. Select **Android Webcam Camera (Windows Virtual Camera)** in your calling or recording app.
 

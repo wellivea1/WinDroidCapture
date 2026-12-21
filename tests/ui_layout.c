@@ -337,6 +337,69 @@ static void render_view(AppUI *a, HWND target, bool client_only, const wchar_t *
     check(saved, "UI-G01", "PNG capture succeeded with non-blank visual content");
 }
 
+typedef struct ScrollAudit { int writes, native_draws, paints; } ScrollAudit;
+
+static LRESULT CALLBACK audit_scroll_messages(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref) {
+    (void)id;
+    ScrollAudit *audit = (ScrollAudit *)ref;
+    if (m == SBM_SETSCROLLINFO) {
+        audit->writes++;
+        if (w) audit->native_draws++;
+    }
+    if (m == WM_PAINT) audit->paints++;
+    return DefSubclassProc(h, m, w, l);
+}
+
+static void audit_scrollbar(AppUI *a, bool diagnostics) {
+    HWND bar = a->controls[diagnostics ? UI_DIAG_VSCROLL : UI_SET_SCROLL];
+    HWND page = a->pages[diagnostics ? 3 : 2];
+    HWND log = a->controls[UI_LOG];
+    if (diagnostics) {
+        /* Force overflow even when the default fixture log fits the viewport. */
+        for (int i = 0; i < 40; ++i) strcat_s(a->view->diagnostics, sizeof(a->view->diagnostics), "Scroll test\r\n");
+        diagnostics_page_update(a);
+    }
+    UpdateWindow(bar);
+    ScrollAudit audit = {0};
+    check(SetWindowSubclass(bar, audit_scroll_messages, 1, (DWORD_PTR)&audit),
+          "UI-G17", "observe scrollbar updates");
+    for (int i = 0; i < 20; ++i) {
+        if (diagnostics) diagnostics_page_update(a);
+        else settings_page_scroll(a);
+        UpdateWindow(bar);
+    }
+    check(!audit.writes && !audit.paints, "UI-G17", diagnostics
+          ? "stationary log keeps its scrollbar untouched" : "unchanged Settings viewport skips scrollbar updates");
+    int start = GetScrollPos(bar, SB_CTL);
+    SendMessageW(page, WM_MOUSEWHEEL, MAKEWPARAM(0, start ? WHEEL_DELTA : -WHEEL_DELTA), 0);
+    UpdateWindow(bar);
+    int moved = GetScrollPos(bar, SB_CTL);
+    int actual = diagnostics ? (int)SendMessageW(log, EM_GETFIRSTVISIBLELINE, 0, 0) : a->settings_scroll;
+    check(moved != start && moved == actual && audit.paints > 0, "UI-G17", "wheel repaints and tracks scrolled content");
+    SendMessageW(page, WM_VSCROLL, MAKEWPARAM(SB_THUMBTRACK, 1), (LPARAM)bar);
+    check(GetScrollPos(bar, SB_CTL) == 1, "UI-G17", "thumb tracking updates scroll position");
+    if (diagnostics) {
+        SendMessageW(log, EM_SETSEL, 0, 0);
+        SendMessageW(log, EM_SCROLLCARET, 0, 0);
+        check(GetScrollPos(bar, SB_CTL) == 0, "UI-G17", "log scrollbar follows caret scrolling");
+        strcat_s(a->view->diagnostics, sizeof(a->view->diagnostics), "Another entry\r\n");
+        diagnostics_page_update(a);
+        int first = (int)SendMessageW(log, EM_GETFIRSTVISIBLELINE, 0, 0);
+        check(first > 0 && GetScrollPos(bar, SB_CTL) == first, "UI-G17", "follow tracks new log entries");
+        diagnostics_page_command(a, UI_DIAG_CLEAR, BN_CLICKED);
+        check(GetScrollPos(bar, SB_CTL) == 0, "UI-G17", "clearing the log resets its scrollbar");
+        UpdateWindow(bar);
+        audit.writes = audit.paints = 0;
+        diagnostics_page_update(a);
+        UpdateWindow(bar);
+        check(!audit.writes && !audit.paints, "UI-G17", "empty log has no repeated scrollbar repaint");
+    }
+    check(!audit.native_draws, "UI-G17", diagnostics
+          ? "log never requests native scrollbar painting" : "Settings never requests native scrollbar painting");
+    RemoveWindowSubclass(bar, audit_scroll_messages, 1);
+    if (!diagnostics) SendMessageW(page, WM_VSCROLL, MAKEWPARAM(SB_THUMBTRACK, start), (LPARAM)bar);
+}
+
 static void audit_toolbar_fonts(AppUI *a) {
     HFONT text[] = {a->font, a->font_med, a->heading, a->font_small, a->font_title, a->mono};
     for (unsigned i = 0; i < ARRAYSIZE(text); ++i) {
@@ -501,6 +564,7 @@ int wmain(int argc, wchar_t **argv) {
     resize_client(a, 800, 540);
     audit_container_geometry(a->settings_footer, true, "dark-800-settings-footer");
     render_view(a, a->window, true, render_dir, L"dark_12_settings_compact_800x540.png");
+    audit_scrollbar(a, false);
 
     /* 13 & 14. Diagnostics Page 1120x720 & 800x540 Dark (UI-G05, UI-G09) */
     resize_client(a, 1120, 720);
@@ -584,6 +648,8 @@ int wmain(int argc, wchar_t **argv) {
     resize_client(a, 1120, 720);
     audit_toolbar_fonts(a);
     render_view(a, a->window, true, render_dir, L"dark_capture_125pct.png");
+    ui_switch_page(a, 3);
+    audit_scrollbar(a, true);
     app_ui_destroy_fixture(a);
     CoUninitialize();
 

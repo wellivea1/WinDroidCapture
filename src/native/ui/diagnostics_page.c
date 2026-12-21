@@ -88,10 +88,7 @@ static void sync_log_scrollbar(AppUI *a) {
     }
     if (line_h < 10) line_h = 10;
     int vis = (lr.bottom - lr.top) / line_h; if (vis < 1) vis = 1;
-    SCROLLINFO si = {0}; si.cbSize = sizeof(si); si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
-    si.nMin = 0; si.nMax = lines > 0 ? lines - 1 : 0; si.nPage = (UINT)vis; si.nPos = first;
-    SetScrollInfo(sb, SB_CTL, &si, TRUE);
-    InvalidateRect(sb, NULL, FALSE);
+    ui_scrollbar_update(sb, lines, vis, first);
 }
 
 void diagnostics_page_create(AppUI *a) {
@@ -616,7 +613,9 @@ void diagnostics_page_update(AppUI *a) {
     HWND log = a->controls[UI_LOG];
     if (log && a->view) {
         size_t cur_len = strlen(a->view->diagnostics);
-        if (a->view->log_generation != a->last_log_gen || cur_len < a->last_log_len) {
+        bool reset = a->view->log_generation != a->last_log_gen || cur_len < a->last_log_len;
+        bool appended = cur_len > a->last_log_len;
+        if (reset) {
             a->last_log_gen = a->view->log_generation;
             a->last_log_len = cur_len;
             ui_text(log, a->view->diagnostics);
@@ -625,7 +624,7 @@ void diagnostics_page_update(AppUI *a) {
                 SendMessageW(log, EM_SETSEL, end, end);
                 SendMessageW(log, EM_SCROLLCARET, 0, 0);
             }
-        } else if (cur_len > a->last_log_len) {
+        } else if (appended) {
             const char *delta = a->view->diagnostics + a->last_log_len;
             int need = MultiByteToWideChar(CP_UTF8, 0, delta, -1, NULL, 0);
             if (need > 0) {
@@ -651,7 +650,7 @@ void diagnostics_page_update(AppUI *a) {
                 free(wbuf);
             }
         }
-        sync_log_scrollbar(a);
+        if (reset || appended) sync_log_scrollbar(a);
     }
     if (a->controls[UI_DIAG_SUMMARY]) InvalidateRect(a->controls[UI_DIAG_SUMMARY], NULL, FALSE);
     if (a->controls[UI_DIAG_STAGES]) InvalidateRect(a->controls[UI_DIAG_STAGES], NULL, FALSE);
@@ -659,7 +658,10 @@ void diagnostics_page_update(AppUI *a) {
 }
 
 bool diagnostics_page_command(AppUI *a, int id, int code) {
-    (void)code;
+    if (id == UI_LOG && code == EN_VSCROLL) {
+        sync_log_scrollbar(a);
+        return true;
+    }
     if (id == UI_DIAG_TRACE) {
         a->timing_trace_on = !a->timing_trace_on;
         a->btn_checked[UI_DIAG_TRACE] = a->timing_trace_on;

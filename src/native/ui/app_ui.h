@@ -322,6 +322,7 @@ void ui_preview_state(AppUI *a);
 /* Theme & painting primitives (theme.c) */
 void ui_palette_fill(ThemePalette *pal, bool dark, bool high_contrast);
 void ui_theme_attach(AppUI *a, HWND control, const wchar_t *cls, DWORD style);
+void ui_scrollbar_update(HWND bar, int extent, int page, int position);
 void ui_theme_update(AppUI *a, unsigned mode, bool force);
 bool ui_theme_message(AppUI *a, HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *result);
 bool ui_heading_id(int id);

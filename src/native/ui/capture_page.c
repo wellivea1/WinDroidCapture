@@ -221,8 +221,7 @@ void capture_property_layout(AppUI *a, int body_height) {
     ui_move(a, a->property_viewport, 1 + pad, 1 + pad, fw, vh);
     ui_move(a, a->property_content, 0, -a->property_scroll, fw, y > vh ? y : vh);
 
-    SCROLLINFO info = {sizeof(info), SIF_RANGE | SIF_PAGE | SIF_POS, 0, y > 0 ? y - 1 : 0, (UINT)vh, a->property_scroll, 0};
-    SetScrollInfo(a->controls[UI_PROPERTY_SCROLL], SB_CTL, &info, FALSE);
+    ui_scrollbar_update(a->controls[UI_PROPERTY_SCROLL], y, vh, a->property_scroll);
     ui_show_mode(a->controls[UI_PROPERTY_SCROLL], y > vh ? SW_SHOW : SW_HIDE);
     ui_move(a, a->controls[UI_PROPERTY_SCROLL], 1 + inner_w - sb_w - 3, 1 + pad, sb_w, vh);
 }

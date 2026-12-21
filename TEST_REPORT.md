@@ -2,6 +2,14 @@
 
 [← README](README.md) · [Setup](docs/QUICKSTART.md) · [Frame-time graphs](docs/PERFORMANCE.md) · [Public evidence boundary](docs/PUBLISHING.md)
 
+## 0.3.0-dev.6 scrollbar verification · December 21, 2026
+
+Four new checks reproduced the duplicate scrollbar painting and unnecessary updates in the previous build. After the fix, the Windows UI suite passed 297 of 297 checks and the screenshot run passed 300 of 300. The tests monitored scrollbar messages during 20 stationary updates per page, wheel scrolling, thumb tracking, caret movement, following new entries and clearing the log.
+
+The first synthetic preview test failed to retain the last frame during simulated contention and recorded no frames in its 60 FPS pass. An isolated rerun on the same binaries passed at 30 and 60 FPS, including both contention checks. The cause of the first failure is unconfirmed. This run did not include a sustained phone capture or Discord session.
+
+The full suite passed on rerun. The synthetic preview submitted 135 of 135 warm frames at 30 FPS and 270 of 270 at 60 FPS. The shared video queue recorded no late or dropped frames at either rate.
+
 ## 0.3.0-dev.5 automated verification · December 21, 2026
 
 The Windows x64 build and full `scripts/test.ps1` suite passed. The UI suite passed all 283 checks, including ClearType requests for six text styles and refresh icon availability and fit at 100% and 125% scaling. The separate screenshot run passed all 286 checks. We reviewed the light and dark Capture views and the dark view at 125%.

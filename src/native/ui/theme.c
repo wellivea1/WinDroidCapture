@@ -540,6 +540,26 @@ static LRESULT CALLBACK button_proc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR
 }
 
 /* Thin flat scrollbar matching 01_capture_1120x720.png (6 DIP slider, no chunky arrows). */
+void ui_scrollbar_update(HWND bar, int extent, int page, int position) {
+    if (!bar) return;
+    /* Match Windows' clamping so a short log also compares equal on the next update. */
+    if (extent < 1) extent = 1;
+    if (page < 1) page = 1;
+    if (page > extent) page = extent;
+    if (position < 0) position = 0;
+    if (position > extent - page) position = extent - page;
+    SCROLLINFO si = {sizeof(si), SIF_RANGE | SIF_PAGE | SIF_POS, 0, extent - 1, (UINT)page, position, 0};
+    SCROLLINFO old = {0};
+    old.cbSize = sizeof(old);
+    old.fMask = si.fMask;
+    if (GetScrollInfo(bar, SB_CTL, &old) && old.nMin == si.nMin && old.nMax == si.nMax &&
+        old.nPage == si.nPage && old.nPos == si.nPos) return;
+
+    /* Native redraw paints a second thumb directly, bypassing our buffered WM_PAINT. */
+    SetScrollInfo(bar, SB_CTL, &si, FALSE);
+    InvalidateRect(bar, NULL, FALSE);
+}
+
 typedef struct ScrollInteraction { AppUI *ui; bool dragging, hot; int grab_offset; } ScrollInteraction;
 typedef struct ScrollGeometry { RECT bounds; SCROLLINFO info; int top, bottom, travel, maximum; } ScrollGeometry;
 static bool scroll_geometry(AppUI *a, HWND h, ScrollGeometry *g) {
@@ -603,7 +623,7 @@ static LRESULT CALLBACK scrollbar_proc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_
     }
     if (m == WM_MOUSEWHEEL) { SendMessageW(GetParent(h), m, w, l); return 0; }
     LRESULT r = DefSubclassProc(h, m, w, l);
-    if (m == SBM_SETSCROLLINFO || m == WM_SIZE) InvalidateRect(h, NULL, FALSE);
+    if (m == WM_SIZE) InvalidateRect(h, NULL, FALSE);
     if (m == WM_NCDESTROY) { RemoveWindowSubclass(h, scrollbar_proc, 5); free(st); }
     return r;
 }
